@@ -1,0 +1,73 @@
+VEDIC ASTRO SUITE — PROPRIETARY SOURCE-VISIBLE LICENSE
+Copyright (c) 2026 Madhu Yadav. All rights reserved.
+
+This is NOT an open-source licence. The source code is visible so that people
+can read it. Reading it does not give you any right to use it.
+
+1. WHAT THIS COVERS
+   Everything in this repository: source code, scripts, markup, styles,
+   reading texts, databases and data tables, generated files, tests,
+   documentation, designs, images, names, logos and the way they are selected
+   and arranged (together, the "Work"). Excluded: third-party components,
+   which stay under their own licences (see vedic-astro-suite/docs/THIRD_PARTY_LICENSES.md).
+
+2. WHAT YOU MAY DO (free, no sign-up)
+   a. Read the Work on GitHub for personal, non-commercial learning.
+   b. Use the official, owner-operated app as an end user, under its own terms.
+   c. Report a bug or a security problem to the owner.
+   d. Do whatever GitHub's Terms of Service give you on GitHub itself, such as
+      viewing or forking inside GitHub. That right comes from GitHub, not from
+      this licence, and it gives you no right to use the fork.
+
+3. WHAT YOU MAY NOT DO without the owner's written permission
+   a. Copy, download, mirror, host or run the Work or any part of it, other than
+      as in 2(a) to 2(d) above.
+   b. Modify it, translate it, or build anything derived from it or "inspired by"
+      its code, texts or data tables.
+   c. Distribute, publish, sell, rent, lend, sublicense or offer it, or a
+      service based on it, to anyone, free or paid.
+   d. Use it in another product, app, website, plugin, book, course or report.
+   e. Extract, scrape, crawl or systematically query the readings, databases or
+      generated texts, or rebuild them from the app's output.
+   f. Use the Work, or any output of the app that comes from its databases, to
+      train, fine-tune, evaluate or prompt-engineer any AI or machine-learning
+      model, or to build a dataset.
+   g. Remove or change copyright notices, or use the owner's name, the app name
+      or branding in a way that suggests a link with the owner.
+   h. Reverse-engineer, bypass access gates, or defeat any protection.
+
+4. WHAT THIS DOES NOT RESTRICT
+   Nothing here restricts your use of ideas, facts, mathematics or methods that
+   anyone may use freely, such as astronomical algorithms in the public domain
+   and classical astrology rules found in the old texts. The owner claims only
+   the actual expression: the code, wording, data tables and their selection and
+   arrangement.
+
+5. CONTRIBUTIONS
+   If you send the owner code, text or data (pull request, issue, message), you
+   give the owner a perpetual, worldwide, irrevocable, royalty-free right to use,
+   change and license it in any way, including commercially, and you confirm it
+   is yours to give.
+
+6. COMMERCIAL AND OTHER LICENCES
+   The owner may grant separate written licences, free or paid. Ask through the
+   owner's GitHub profile (github.com/digitalboy69).
+
+7. ENDING
+   Any breach ends your permissions at once. The owner may enforce this licence
+   and copyright by any lawful means, including takedown notices (for example
+   under the DMCA) and court action.
+
+8. NO WARRANTY, NO LIABILITY
+   THE WORK IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. It is a learning
+   and research aid, not professional, medical, legal or financial advice. To the
+   fullest extent the law allows, the owner is not liable for any claim or loss
+   arising from it.
+
+9. LAW
+   This licence is governed by the laws of India. Courts at Hyderabad, Telangana
+   have jurisdiction, without limiting the owner's right to act elsewhere.
+
+10. EARLIER VERSIONS
+   Before this notice the repository carried no licence, which meant no rights
+   were granted. This licence does not grant any rights to earlier copies either.
