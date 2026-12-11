@@ -1,0 +1,116 @@
+/* Connects the app's own pages to the private API. The server calculates and sends back the parts of the screen that changed. */
+(function () {
+  const $ = id => document.getElementById(id), API = window.API;
+  let profile = null, events = [], busy = false;
+  const toast = text => { let n = $('a69Toast'); if (!n) { n = document.createElement('div'); n.id = 'a69Toast'; n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;z-index:100001;padding:12px 14px;border-radius:12px;background:#151827;border:1px solid #8a6d2f;color:#f5d97b;font:14px system-ui;text-align:center'; document.body.append(n); } n.textContent = text; n.hidden = false; clearTimeout(n._t); n._t = setTimeout(() => { n.hidden = true; }, 5000); };
+
+  window.openExportModal = () => toast('Export is not connected to the server yet.');
+
+  /* sign in */
+  function gate() {
+    if (API.session || $('a69Gate')) return;
+    const box = document.createElement('div'); box.id = 'a69Gate';
+    box.innerHTML = '<form><h2>Vedic Astro Suite</h2><p>Sign in to see your chart.</p><input type="email" autocomplete="email" placeholder="Email" required><input type="password" autocomplete="current-password" placeholder="Password" minlength="6" required><button type="submit">Continue with sign in</button><button type="button" data-a="new">Create account</button><button type="button" data-a="forgot">Forgot password</button><p class="err"></p></form>';
+    document.body.append(box);
+    const form = box.querySelector('form'), [email, pw] = box.querySelectorAll('input'), msg = box.querySelector('.err');
+    const run = async fn => { msg.textContent = ''; try { await fn(); if (API.session) { box.remove(); const s = $('profileSelect'); if (s.value !== '') s.dispatchEvent(new Event('change')); } } catch (e) { msg.textContent = /invalid login/i.test(e.message) ? 'Wrong email or password.' : e.message; } };
+    form.addEventListener('submit', e => { e.preventDefault(); run(() => API.signIn(email.value.trim(), pw.value)); });
+    form.querySelector('[data-a=new]').onclick = () => form.reportValidity() && run(async () => { if (!await API.signUp(email.value.trim(), pw.value)) msg.textContent = 'Check your email to confirm, then sign in.'; });
+    form.querySelector('[data-a=forgot]').onclick = () => email.reportValidity() && run(async () => { await API.recover(email.value.trim()); msg.textContent = 'If that email has an account, a reset link is on its way.'; });
+  }
+
+  /* put the server's parts on the page */
+  const own = n => { n.__srv = true; for (const c of n.children) own(c); };
+  function apply(parts) {
+    // which page is open and where the visitor has scrolled belong to this screen, not to the server
+    const open = document.querySelector('#results .app-panel.active'), y = window.scrollY;
+    for (const p of parts) {
+      const el = $(p.id); if (!el) continue;
+      for (const [k, v] of Object.entries(p.attrs)) if (!/^on/i.test(k)) el.setAttribute(k, v);
+      if (!('class' in p.attrs)) el.removeAttribute('class'); if (!('style' in p.attrs)) el.removeAttribute('style');
+      if (p.id === 'intakeSection') continue;
+      el.innerHTML = p.html;
+      el.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name)) n.removeAttribute(a.name); }));
+      own(el);
+    }
+    if (open && $(open.id)) { document.querySelectorAll('#results .app-panel').forEach(x => x.classList.toggle('active', x.id === open.id)); $('results').classList.add('show'); window.scrollTo(0, y); }
+  }
+
+  async function ask(extra) {
+    const next = extra ? [...events, extra] : [];
+    busy = true; $('loadingOverlay') && $('loadingOverlay').classList.add('show');
+    try {
+      const out = await API.screen({ profile, events: next.slice(-40), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ayanamsa: ($('aynSel') && $('aynSel').value) || 'lahiri' });
+      apply(out.parts); events = next;
+      return out;
+    } catch (e) {
+      toast(e.message); if (e.status === 401) { await API.signOut(); gate(); }
+    } finally { busy = false; $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
+  }
+
+  /* the birth form: same checks as the app, calculation on the server */
+  $('birthForm').addEventListener('submit', async e => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (busy) return;
+    const banner = $('errorBanner'), fail = t => { banner.textContent = t; banner.classList.add('show'); };
+    banner.classList.remove('show');
+    const name = $('profileName').value.trim(), dob = window.inDobValue ? inDobValue() : $('dobInput').value, tob = $('tobInput').value, tz = parseFloat($('tzInput').value);
+    if (!name || !dob || !tob) return fail('Almost there! Please add: ' + [!name && 'your name', !dob && 'the date you were born', !tob && 'the time you were born (tap "No idea" if unsure)'].filter(Boolean).join(', ') + '.');
+    if (selectedLat === null || selectedLon === null) return fail('Please tap your city in the list that appears under the box (or use the map pin) so we know where you were born.');
+    profile = { name, dob, tob: tob.slice(0, 5), tz, place: placeInput.value, lat: selectedLat, lon: selectedLon, savedAt: Date.now() };
+    try { const all = loadProfiles(), i = all.findIndex(p => p.name === name && p.dob === dob && p.tob === profile.tob && p.place === profile.place); i >= 0 ? all[i] = profile : all.push(profile); saveProfiles(all); refreshProfileSelect(); } catch (x) { /* storage full or blocked */ }
+    cast(profile);
+  }, true);
+
+  /* screen modes, as the app switches them */
+  const chartScreen = on => { $('intakeSection').style.display = on ? 'none' : ''; $('appTabbar').classList.toggle('show', on); if (!on) $('results').classList.remove('show'); };
+  async function cast(p) {
+    profile = p; events = []; $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
+    if (await ask()) { chartScreen(true); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0); } else chartScreen(false);
+  }
+  function fill(p) {
+    $('profileName').value = p.name || ''; $('dobInput').value = p.dob || ''; $('tobInput').value = p.tob || ''; placeInput.value = p.place || '';
+    selectedLat = p.lat ?? null; selectedLon = p.lon ?? null;
+    if ($('coordReadout')) $('coordReadout').textContent = p.lat != null ? p.lat.toFixed(4) + '°, ' + p.lon.toFixed(4) + '°' : '— not yet selected —';
+    [...$('tzInput').options].forEach(o => { if (parseFloat(o.value) === p.tz) o.selected = true; });
+    try { if (window.inLoadDob) inLoadDob(p.dob); inSyncFriendly(); inUpdate(); } catch (x) {}
+  }
+  function blank() { $('birthForm').reset(); selectedLat = selectedLon = null; $('profileSelect').value = ''; profile = null; chartScreen(false); window.scrollTo(0, 0); }
+  $('profileSelect').addEventListener('change', e => {
+    const p = e.target.value === '' ? null : loadProfiles()[e.target.value];
+    try { p ? localStorage.setItem('VedicAstrology_lastProfileIdx', e.target.value) : localStorage.removeItem('VedicAstrology_lastProfileIdx'); } catch (x) {}
+    if (!p) return chartScreen(false);
+    fill(p); if (API.session) cast(p);
+  });
+  $('newProfileBtn') && $('newProfileBtn').addEventListener('click', blank);
+  $('deleteProfileBtn') && $('deleteProfileBtn').addEventListener('click', () => {
+    const i = $('profileSelect').value; if (i === '') return;
+    if (!confirm('Delete this profile from this browser?')) return;
+    const all = loadProfiles(); all.splice(i, 1); saveProfiles(all); refreshProfileSelect(); blank();
+  });
+  $('aynSel') && $('aynSel').addEventListener('change', () => { if (profile) cast(profile); });
+
+  /* taps and choices inside the server-drawn parts go back to the server */
+  function address(el) {
+    const path = [];
+    while (el && !(el.id && el.__srv)) {
+      const parent = el.parentElement; if (!parent || !el.__srv) return null;
+      path.unshift([el.localName.toLowerCase(), [...parent.children].filter(c => c.__srv && c.localName === el.localName).indexOf(el)]);
+      el = parent;
+    }
+    return el ? { id: el.id, path } : null;
+  }
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button,[role=button],a,[data-rl],summary'); if (!t || !t.__srv) return;
+    const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); e.stopPropagation(); switchAppTab(go.dataset.go); return; }
+    if (t.localName === 'summary' || t.localName === 'select' || t.localName === 'input' || (t.localName === 'a' && /^(https?:|mailto:|tel:)/.test(t.getAttribute('href') || ''))) return;
+    if (!t.closest('[data-rl]')) return;
+    e.preventDefault(); e.stopPropagation();
+    const at = address(t); if (at && !busy && profile) ask(Object.assign({ type: 'click' }, at));
+  }, true);
+  document.addEventListener('change', e => {
+    const t = e.target; if (!t.__srv || !t.closest('[data-rl]')) return;
+    const at = address(t); if (at && !busy && profile) ask(Object.assign({ type: 'change', value: t.value }, t.type === 'checkbox' || t.type === 'radio' ? { checked: t.checked } : {}, at));
+  }, true);
+  gate();
+})();

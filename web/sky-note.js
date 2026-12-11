@@ -1,0 +1,1 @@
+document.body.innerHTML = '<div style="font:16px/1.6 system-ui;color:#e9e6df;background:#050507;min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px">3D Sky is not connected to the server yet.</div>';
