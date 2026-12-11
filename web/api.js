@@ -39,7 +39,9 @@
   async function call(path, body) {
     if (!C.API_BASE) throw fail('The calculation server is not connected yet.', 0);
     const t = await token(); let r;
-    try { r = await fetch(C.API_BASE + path, { method: body ? 'POST' : 'GET', headers: Object.assign({ Authorization: 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }); }
+    // a weak mobile connection must not leave the spinner running for ever: give up after 45s, try once more
+    const send = () => fetch(C.API_BASE + path, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined, headers: Object.assign({ Authorization: 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
+    try { r = await send().catch(() => send()); }
     catch (e) { throw fail('Could not reach the server. Check your connection.', 0); }
     let j = {}; try { j = revive(await r.text()); } catch (e) {}
     if (!r.ok || j.ok === false) throw fail(WORDS[r.status] || 'Something went wrong. Please try again.', r.status, { feature: j.feature });
@@ -51,7 +53,7 @@
     async signIn(email, password) { save(norm(await sb('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) }))); },
     async signUp(email, password) { const s = norm(await sb('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password }) })); if (s) save(s); return !!s; },
     async recover(email) { await sb('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email }) }); },
-    async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); },
+    async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); try { await caches.delete('a69-chart'); } catch (e) {} },
     me: () => call('/api/me'),
     screen: body => call('/api/screen', body),
     async calc(name, body) {

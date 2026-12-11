@@ -66,7 +66,21 @@
   const chartScreen = on => { $('intakeSection').style.display = on ? 'none' : ''; $('appTabbar').classList.toggle('show', on); if (!on) $('results').classList.remove('show'); };
   async function cast(p) {
     profile = p; events = []; opened.clear(); $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
-    if (await ask()) { chartScreen(true); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0); } else chartScreen(false);
+    const key = JSON.stringify([p.name, p.dob, p.tob, p.tz, p.lat, p.lon, p.place, $('aynSel') && $('aynSel').value, new Date().toDateString()]);
+    const saved = await recall(key);
+    if (saved) apply(saved);
+    else { const out = await ask(); if (!out) return chartScreen(false); remember(key, out.parts); }
+    if (profile !== p) return;
+    chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
+  }
+
+  /* the last chart stays on this phone, so reopening it the same day needs no waiting (cleared on sign out) */
+  const STORE = 'a69-chart', SLOT = '/__last-chart';
+  async function recall(key) {
+    try { const hit = await (await caches.open(STORE)).match(SLOT); const v = hit && await hit.json(); return v && v.key === key && Date.now() - v.at < 6 * 3600e3 ? v.parts : null; } catch (e) { return null; }
+  }
+  async function remember(key, parts) {
+    try { await (await caches.open(STORE)).put(SLOT, new Response(JSON.stringify({ key, at: Date.now(), parts }), { headers: { 'Content-Type': 'application/json' } })); } catch (e) { /* storage full or blocked */ }
   }
   // two pages take long to work out, so the server draws them only when they are opened
   const opened = new Set(), switchTo = window.switchAppTab;
@@ -120,4 +134,6 @@
     const at = address(t); if (at && !busy && profile) ask(Object.assign({ type: 'change', value: t.value }, t.type === 'checkbox' || t.type === 'radio' ? { checked: t.checked } : {}, at));
   }, true);
   gate();
+  // wake the server while the visitor is still reading the first screen
+  fetch(window.CONFIG.API_BASE + '/api/health').catch(() => {});
 })();
