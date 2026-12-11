@@ -65,9 +65,16 @@
   /* screen modes, as the app switches them */
   const chartScreen = on => { $('intakeSection').style.display = on ? 'none' : ''; $('appTabbar').classList.toggle('show', on); if (!on) $('results').classList.remove('show'); };
   async function cast(p) {
-    profile = p; events = []; $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
+    profile = p; events = []; opened.clear(); $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
     if (await ask()) { chartScreen(true); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0); } else chartScreen(false);
   }
+  // two pages take long to work out, so the server draws them only when they are opened
+  const opened = new Set(), switchTo = window.switchAppTab;
+  window.switchAppTab = function (id) {
+    const r = switchTo.apply(this, arguments);
+    if ((id === 'panel-vbday' || id === 'panel-tithi') && profile && !busy && !opened.has(id)) ask({ type: 'open', id, path: [] }).then(out => { if (out) opened.add(id); });
+    return r;
+  };
   function fill(p) {
     $('profileName').value = p.name || ''; $('dobInput').value = p.dob || ''; $('tobInput').value = p.tob || ''; placeInput.value = p.place || '';
     selectedLat = p.lat ?? null; selectedLon = p.lon ?? null;
