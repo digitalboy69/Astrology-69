@@ -9,7 +9,9 @@
 
   async function sb(path, opt) {
     opt = opt || {};
-    const r = await fetch(C.SUPABASE_URL + path, Object.assign({}, opt, { headers: Object.assign({ apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' }, opt.headers) }));
+    let r;
+    try { r = await fetch(C.SUPABASE_URL + path, Object.assign({}, opt, { headers: Object.assign({ apikey: C.SUPABASE_KEY, 'Content-Type': 'application/json' }, opt.headers) })); }
+    catch (e) { throw fail('Could not reach the login server (Supabase). Check your internet or try another network.', 0); }
     const t = await r.text(); let j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {}
     if (!r.ok) throw fail((j && (j.error_description || j.msg || j.message)) || 'Request failed', r.status);
     return j;
