@@ -44,26 +44,54 @@
     let h; try { h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { h = String(raw.length) + '-' + raw.split('').reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7); }
     return '/__s/' + h;
   }
-  async function recall(k) { try { const hit = await (await caches.open(SCREENS)).match(k); const v = hit && await hit.json(); return v && Date.now() - v.at < FRESH ? v.parts : null; } catch (e) { return null; } }
+  // Three places to look, nearest first: memory (this visit) -> the phone's storage (a day, or a week as a backup) -> the server.
+  const mem = new Map(), flying = new Map(), STALE = 7 * 24 * 3600e3;
+  async function recall(k) {
+    if (mem.has(k)) return mem.get(k);
+    try { const hit = await (await caches.open(SCREENS)).match(k); const v = hit && await hit.json(); if (v && Date.now() - v.at < STALE) { mem.set(k, v); return v; } } catch (e) { /* storage blocked: go to the server */ }
+    return null;
+  }
   async function remember(k, parts) {
-    try { const c = await caches.open(SCREENS); await c.put(k, new Response(JSON.stringify({ at: Date.now(), parts }), { headers: { 'Content-Type': 'application/json' } })); const all = await c.keys(); for (const old of all.slice(0, Math.max(0, all.length - KEEP))) await c.delete(old); } catch (e) { /* storage full or blocked */ }
+    const v = { at: Date.now(), parts }; mem.set(k, v); if (mem.size > KEEP) mem.delete(mem.keys().next().value);
+    try { const c = await caches.open(SCREENS); await c.put(k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })); const all = await c.keys(); for (const old of all.slice(0, Math.max(0, all.length - KEEP))) await c.delete(old); } catch (e) { /* storage full or blocked */ }
   }
   let pill = null;
   const wait = on => { if (!pill) { pill = document.createElement('div'); pill.textContent = 'Please wait a sec…'; pill.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:100001;padding:10px 18px;border-radius:99px;background:#151827;border:1px solid #8a6d2f;color:#f5d97b;font:14px system-ui'; document.body.append(pill); } pill.hidden = !on; };
   async function ask(extra) {
     const next = extra ? [...events, extra] : [];
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
-    const k = await slot(next, zone, ayn), saved = await recall(k);
-    if (saved) { apply(saved); if (!extra || saved.length) events = next; return { parts: saved, cached: true }; }
+    const k = await slot(extra && extra.type === 'open' ? [extra] : next, zone, ayn), hit = await recall(k), fresh = hit && Date.now() - hit.at < FRESH;
+    const show = (parts, note) => { apply(parts); if (!extra || parts.length) events = next; if (note) toast(note); return { parts, cached: true }; };
+    if (fresh) return show(hit.parts);                                                         // 1. data is here: no server
+    if (navigator.onLine === false) {                                                          // 2. no signal
+      if (hit) return show(hit.parts, 'No internet: showing your saved copy.');
+      toast('No internet, and this screen is not saved on your phone yet.', 'Try again'); lastTry = () => ask(extra); return;
+    }
     const slow = setTimeout(() => toast('Waking up the server, one moment...'), 4000);
     busy = true; const veil = setTimeout(() => { if (extra) wait(true); else $('loadingOverlay') && $('loadingOverlay').classList.add('show'); }, 500);
     try {
-      const out = await API.screen({ profile, events: next.slice(-40), zone, ayanamsa: ayn });
+      let job = flying.get(k);                                                                  // 3. someone already asked the same thing: share that answer
+      if (!job) { job = API.screen({ profile, events: next.slice(-40), zone, ayanamsa: ayn }); flying.set(k, job); job.finally(() => flying.delete(k)).catch(() => {}); }
+      const out = await job;
       apply(out.parts); if (!extra || out.parts.length) events = next; remember(k, out.parts);
       return out;
     } catch (e) {
+      if (hit && e.status !== 401 && e.status !== 402) return show(hit.parts, 'Server is not answering: showing your older saved copy.');   // 4. server down: use the old copy
       lastTry = () => ask(extra); toast(e.message, e.status === 402 ? null : 'Try again'); if (e.status === 401) { await API.signOut(); gate(); }
     } finally { clearTimeout(slow); clearTimeout(veil); busy = false; wait(false); $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
+  }
+
+  // While the visitor reads the chart, quietly fetch the two slowest pages, but only on a good connection and a visible tab
+  async function warm(p) {
+    const c = navigator.connection || {}, good = !c.saveData && (!c.effectiveType || c.effectiveType === '4g') && navigator.onLine !== false;
+    if (!good || document.hidden) return;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
+    for (const id of ['panel-vbday', 'panel-tithi']) {
+      if (profile !== p || document.hidden) return;
+      const next = [{ type: 'open', id, path: [] }], k = await slot(next, zone, ayn), hit = await recall(k);
+      if (hit && Date.now() - hit.at < FRESH) continue;
+      try { const out = await API.screen({ profile: p, events: next, zone, ayanamsa: ayn }); remember(k, out.parts); } catch (e) { return; }
+    }
   }
 
   /* the birth form: same checks as the app, calculation on the server */
@@ -86,6 +114,8 @@
     profile = p; events = []; opened.clear(); $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
     const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
+    try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {}
+    (window.requestIdleCallback || (f => setTimeout(f, 3000)))(() => warm(p));
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }
 
