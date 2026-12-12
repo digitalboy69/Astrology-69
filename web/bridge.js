@@ -37,17 +37,33 @@
     if (open && $(open.id)) { document.querySelectorAll('#results .app-panel').forEach(x => x.classList.toggle('active', x.id === open.id)); $('results').classList.add('show'); window.scrollTo(0, y); }
   }
 
+  // Every screen the server sends is kept on this phone, so the same screen later needs no waiting. The key holds the server version, the person, the settings, today's date and every tap so far.
+  const SCREENS = 'a69-screens', KEEP = 40, FRESH = 24 * 3600e3;
+  async function slot(next, zone, ayn) {
+    const raw = JSON.stringify([await buildId(), profile.name, profile.dob, profile.tob, profile.tz, profile.lat, profile.lon, profile.place, zone, ayn, new Date().toDateString(), next.slice(-40)]);
+    let h; try { h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { h = String(raw.length) + '-' + raw.split('').reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7); }
+    return '/__s/' + h;
+  }
+  async function recall(k) { try { const hit = await (await caches.open(SCREENS)).match(k); const v = hit && await hit.json(); return v && Date.now() - v.at < FRESH ? v.parts : null; } catch (e) { return null; } }
+  async function remember(k, parts) {
+    try { const c = await caches.open(SCREENS); await c.put(k, new Response(JSON.stringify({ at: Date.now(), parts }), { headers: { 'Content-Type': 'application/json' } })); const all = await c.keys(); for (const old of all.slice(0, Math.max(0, all.length - KEEP))) await c.delete(old); } catch (e) { /* storage full or blocked */ }
+  }
+  let pill = null;
+  const wait = on => { if (!pill) { pill = document.createElement('div'); pill.textContent = 'Please wait a sec…'; pill.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:100001;padding:10px 18px;border-radius:99px;background:#151827;border:1px solid #8a6d2f;color:#f5d97b;font:14px system-ui'; document.body.append(pill); } pill.hidden = !on; };
   async function ask(extra) {
     const next = extra ? [...events, extra] : [];
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
+    const k = await slot(next, zone, ayn), saved = await recall(k);
+    if (saved) { apply(saved); if (!extra || saved.length) events = next; return { parts: saved, cached: true }; }
     const slow = setTimeout(() => toast('Waking up the server, one moment...'), 4000);
-    busy = true; const veil = setTimeout(() => $('loadingOverlay') && $('loadingOverlay').classList.add('show'), 700);
+    busy = true; const veil = setTimeout(() => { if (extra) wait(true); else $('loadingOverlay') && $('loadingOverlay').classList.add('show'); }, 500);
     try {
-      const out = await API.screen({ profile, events: next.slice(-40), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ayanamsa: ($('aynSel') && $('aynSel').value) || 'lahiri' });
-      apply(out.parts); if (!extra || out.parts.length) events = next;
+      const out = await API.screen({ profile, events: next.slice(-40), zone, ayanamsa: ayn });
+      apply(out.parts); if (!extra || out.parts.length) events = next; remember(k, out.parts);
       return out;
     } catch (e) {
       lastTry = () => ask(extra); toast(e.message, e.status === 402 ? null : 'Try again'); if (e.status === 401) { await API.signOut(); gate(); }
-    } finally { clearTimeout(slow); clearTimeout(veil); busy = false; $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
+    } finally { clearTimeout(slow); clearTimeout(veil); busy = false; wait(false); $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
   }
 
   /* the birth form: same checks as the app, calculation on the server */
@@ -68,25 +84,14 @@
   const chartScreen = on => { $('intakeSection').style.display = on ? 'none' : ''; $('appTabbar').classList.toggle('show', on); if (!on) $('results').classList.remove('show'); };
   async function cast(p) {
     profile = p; events = []; opened.clear(); $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
-    const key = JSON.stringify([await buildId(), p.name, p.dob, p.tob, p.tz, p.lat, p.lon, p.place, $('aynSel') && $('aynSel').value, new Date().toDateString()]);
-    const saved = await recall(key);
-    if (saved) apply(saved);
-    else { const out = await ask(); if (!out) return chartScreen(false); remember(key, out.parts); }
+    const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }
 
-  /* the last chart stays on this phone, so reopening it the same day needs no waiting (cleared on sign out) */
-  // the saved chart is only reused while the server is the same version, so an update always shows up
+  // the saved screens are only reused while the server is the same version, so an update always shows up
   let build = null;
   const buildId = () => build || (build = Promise.race([fetch(window.CONFIG.API_BASE + '/api/health').then(r => r.json()).then(j => (j.data || j).build || ''), new Promise(r => setTimeout(() => r(''), 2500))]).catch(() => ''));
-  const STORE = 'a69-chart', SLOT = '/__last-chart';
-  async function recall(key) {
-    try { const hit = await (await caches.open(STORE)).match(SLOT); const v = hit && await hit.json(); return v && v.key === key && Date.now() - v.at < 6 * 3600e3 ? v.parts : null; } catch (e) { return null; }
-  }
-  async function remember(key, parts) {
-    try { await (await caches.open(STORE)).put(SLOT, new Response(JSON.stringify({ key, at: Date.now(), parts }), { headers: { 'Content-Type': 'application/json' } })); } catch (e) { /* storage full or blocked */ }
-  }
   // two pages take long to work out, so the server draws them only when they are opened
   const opened = new Set(), switchTo = window.switchAppTab;
   window.switchAppTab = function (id) {

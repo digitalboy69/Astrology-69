@@ -53,7 +53,7 @@
     async signIn(email, password) { save(norm(await sb('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) }))); },
     async signUp(email, password) { const s = norm(await sb('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password }) })); if (s) save(s); return !!s; },
     async recover(email) { await sb('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email }) }); },
-    async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); try { await caches.delete('a69-chart'); } catch (e) {} },
+    async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); try { await caches.delete('a69-chart'); await caches.delete('a69-screens'); } catch (e) {} },
     me: () => call('/api/me'),
     screen: body => call('/api/screen', body),
     async calc(name, body) {
