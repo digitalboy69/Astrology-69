@@ -37,16 +37,37 @@
   });
   const WORDS = { 400: 'Please check the details you entered.', 401: 'Please sign in again.', 402: 'This part is in Premium. Upgrade to open it.', 403: 'This account cannot use the service.', 429: 'Too many requests. Please wait a few minutes.', 503: 'The service is under maintenance.' };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Same-origin first: /api/* on this site is forwarded to the API (vercel.json), which skips the browser's extra permission round trip.
+  // It is used only if it answers like the real API within 3 s; otherwise the address in config.js is used.
+  let basePromise = null;
+  const apiBase = () => basePromise || (basePromise = (async () => {
+    try {
+      const r = await fetch('/api/health', { signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : undefined, cache: 'no-store' });
+      const j = r.ok ? await r.json() : null;
+      if (j && j.ok === true && 'build' in j) return '';
+    } catch (e) { /* not forwarded (yet) */ }
+    return C.API_BASE;
+  })());
+  // A signed 15-minute pass from the API: with it the server need not ask the login service again on every tap. Optional: any failure just means calls work as before.
+  let pass = null, passAt = 0;
+  async function getPass() {
+    if (pass && pass.exp * 1000 - Date.now() > 60000) return pass.token;
+    if (Date.now() - passAt < 30000) return pass && pass.exp * 1000 > Date.now() ? pass.token : null;   // do not hammer after a failure
+    passAt = Date.now();
+    try { const j = await call('/api/auth/entitlement', {}, { ms: 8000, noPass: true }); pass = j && j.token ? { token: j.token, exp: j.exp } : null; } catch (e) { pass = null; }
+    return pass ? pass.token : null;
+  }
   // opt.ms = how long to wait (15 s for a tap, 20 s for background loading); opt.signal = lets the page cancel.
   // One retry only, after 500 ms, and only for a dropped connection or a 502/503. Never after a timeout, a cancel or a 4xx.
   async function call(path, body, opt) {
     opt = opt || {};
     if (!C.API_BASE) throw fail('The calculation server is not connected yet.', 0);
     const t = await token(); let r;
+    const base = await apiBase(), ent = opt.noPass ? null : await getPass();
     const send = () => {
       const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(new DOMException('timeout', 'TimeoutError')), opt.ms || 15000);
       if (opt.signal) { if (opt.signal.aborted) ctl.abort(opt.signal.reason); else opt.signal.addEventListener('abort', () => ctl.abort(opt.signal.reason), { once: true }); }
-      return fetch(C.API_BASE + path, { method: body ? 'POST' : 'GET', signal: ctl.signal, headers: Object.assign({ Authorization: 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }).finally(() => clearTimeout(timer));
+      return fetch(base + path, { method: body ? 'POST' : 'GET', signal: ctl.signal, headers: Object.assign({ Authorization: 'Bearer ' + t }, ent ? { 'X-Entitlement': ent } : {}, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }).finally(() => clearTimeout(timer));
     };
     const why = e => e && e.name === 'TimeoutError' ? fail('The server took too long. Please try again.', 0, { timeout: true }) : e && e.name === 'AbortError' ? fail('Cancelled.', 0, { aborted: true }) : null;
     try { r = await send(); }
@@ -66,7 +87,7 @@
     async signIn(email, password) { save(norm(await sb('/auth/v1/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email, password }) }))); },
     async signUp(email, password) { const s = norm(await sb('/auth/v1/signup', { method: 'POST', body: JSON.stringify({ email, password }) })); if (s) save(s); return !!s; },
     async recover(email) { await sb('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email }) }); },
-    async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); try { await caches.delete('a69-chart'); await caches.delete('a69-screens'); } catch (e) {} },
+    async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); pass = null; passAt = 0; try { await caches.delete('a69-chart'); await caches.delete('a69-screens'); } catch (e) {} },
     me: () => call('/api/me'),
     screen: (body, opt) => call('/api/screen', body, Object.assign({ ms: 15000 }, opt)),
     bundle: (body, opt) => call('/api/bundle', body, Object.assign({ ms: 20000 }, opt)),
