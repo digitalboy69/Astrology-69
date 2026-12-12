@@ -56,6 +56,7 @@
     async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); try { await caches.delete('a69-chart'); await caches.delete('a69-screens'); } catch (e) {} },
     me: () => call('/api/me'),
     screen: body => call('/api/screen', body),
+    bundle: body => call('/api/bundle', body),
     async calc(name, body) {
       const key = name + JSON.stringify(body);
       if (cache.has(key)) return cache.get(key);

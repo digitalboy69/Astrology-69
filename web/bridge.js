@@ -38,7 +38,7 @@
   }
 
   // Every screen the server sends is kept on this phone, so the same screen later needs no waiting. The key holds the server version, the person, the settings, today's date and every tap so far.
-  const SCREENS = 'a69-screens', KEEP = 40, FRESH = 24 * 3600e3;
+  const SCREENS = 'a69-screens', KEEP = 200, FRESH = 24 * 3600e3;
   async function slot(next, zone, ayn) {
     const raw = JSON.stringify([await buildId(), profile.name, profile.dob, profile.tob, profile.tz, profile.lat, profile.lon, profile.place, zone, ayn, new Date().toDateString(), next.slice(-40)]);
     let h; try { h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw)))].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { h = String(raw.length) + '-' + raw.split('').reduce((s, c) => (s * 31 + c.charCodeAt(0)) | 0, 7); }
@@ -47,12 +47,12 @@
   // Three places to look, nearest first: memory (this visit) -> the phone's storage (a day, or a week as a backup) -> the server.
   const mem = new Map(), flying = new Map(), STALE = 7 * 24 * 3600e3;
   async function recall(k) {
-    if (mem.has(k)) return mem.get(k);
-    try { const hit = await (await caches.open(SCREENS)).match(k); const v = hit && await hit.json(); if (v && Date.now() - v.at < STALE) { mem.set(k, v); return v; } } catch (e) { /* storage blocked: go to the server */ }
+    if (mem.has(k)) { const m = mem.get(k); return m.to ? recall(m.to) : m; }
+    try { const hit = await (await caches.open(SCREENS)).match(k); const v = hit && await hit.json(); if (v && Date.now() - v.at < STALE) { if (v.to) return v.to === k ? null : recall(v.to); mem.set(k, v); return v; } } catch (e) { /* storage blocked: go to the server */ }
     return null;
   }
-  async function remember(k, parts) {
-    const v = { at: Date.now(), parts }; mem.set(k, v); if (mem.size > KEEP) mem.delete(mem.keys().next().value);
+  async function remember(k, parts, to) {
+    const v = to ? { at: Date.now(), to } : { at: Date.now(), parts }; mem.set(k, v); if (mem.size > KEEP) mem.delete(mem.keys().next().value);
     try { const c = await caches.open(SCREENS); await c.put(k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } })); const all = await c.keys(); for (const old of all.slice(0, Math.max(0, all.length - KEEP))) await c.delete(old); } catch (e) { /* storage full or blocked */ }
   }
   let pill = null;
@@ -60,6 +60,9 @@
   async function ask(extra) {
     const next = extra ? [...events, extra] : [];
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
+    const kOne = extra ? await slot([extra], zone, ayn) : null;     // a choice drawn ahead of time (or an opened page) is saved by itself, whatever was tapped before
+    const one = kOne && await recall(kOne);
+    if (one && Date.now() - one.at < FRESH) { apply(one.parts); events = next; return { parts: one.parts, cached: true }; }
     const k = await slot(extra && extra.type === 'open' ? [extra] : next, zone, ayn), hit = await recall(k), fresh = hit && Date.now() - hit.at < FRESH;
     const show = (parts, note) => { apply(parts); if (!extra || parts.length) events = next; if (note) toast(note); return { parts, cached: true }; };
     if (fresh) return show(hit.parts);                                                         // 1. data is here: no server
@@ -86,6 +89,23 @@
     const c = navigator.connection || {}, good = !c.saveData && navigator.onLine !== false;
     if (!good || document.hidden) return;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
+    // every divisional chart, lagna list and so on, drawn by the server ahead of time in three slices at once, each saved under its own tap
+    const SLICES = 3, bundleKey = await slot([{ type: 'bundle' }], zone, ayn);
+    if (!(await recall(bundleKey))) {
+      let okCount = 0;
+      await Promise.all([...Array(SLICES).keys()].map(async i => {
+        try {
+          const out = await API.bundle({ profile: p, zone, ayanamsa: ayn, shards: SLICES, shard: i });
+          if (profile !== p) return;
+          for (const s of out.screens || []) {
+            const main = await slot([s.ev], zone, ayn); await remember(main, s.parts);
+            for (const a of s.alias || []) await remember(await slot([a], zone, ayn), null, main);   // the same screen under the address of the very first tap
+          }
+          okCount++;
+        } catch (e) { /* those taps will simply ask the server */ }
+      }));
+      if (okCount === SLICES) remember(bundleKey, []);
+    }
     // both slow pages at the same time, so everything is on the phone within a moment of the chart showing
     await Promise.all(['panel-vbday', 'panel-tithi'].map(async id => {
       const next = [{ type: 'open', id, path: [] }], k = await slot(next, zone, ayn), hit = await recall(k);
@@ -166,7 +186,7 @@
     const t = e.target; if (!t || !t.__srv) return;
     const go = t.closest('[data-go]'); if (go) { e.preventDefault(); e.stopPropagation(); switchAppTab(go.dataset.go); return; }
     if (t.closest('summary,select,input,textarea,label') || t.closest('a[href^="http"],a[href^="mailto:"],a[href^="tel:"]')) return;
-    const at = address(t); if (!at || !profile) return;
+    const at = address(t.closest('[data-rl]') || t); if (!at || !profile) return;
     e.preventDefault(); e.stopPropagation();
     if (!busy) ask(Object.assign({ type: 'click' }, at));
   }, true);
