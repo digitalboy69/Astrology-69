@@ -40,14 +40,14 @@
   async function ask(extra) {
     const next = extra ? [...events, extra] : [];
     const slow = setTimeout(() => toast('Waking up the server, one moment...'), 4000);
-    busy = true; $('loadingOverlay') && $('loadingOverlay').classList.add('show');
+    busy = true; const veil = setTimeout(() => $('loadingOverlay') && $('loadingOverlay').classList.add('show'), 700);
     try {
       const out = await API.screen({ profile, events: next.slice(-40), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ayanamsa: ($('aynSel') && $('aynSel').value) || 'lahiri' });
-      apply(out.parts); events = next;
+      apply(out.parts); if (!extra || out.parts.length) events = next;
       return out;
     } catch (e) {
       lastTry = () => ask(extra); toast(e.message, e.status === 402 ? null : 'Try again'); if (e.status === 401) { await API.signOut(); gate(); }
-    } finally { clearTimeout(slow); busy = false; $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
+    } finally { clearTimeout(slow); clearTimeout(veil); busy = false; $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
   }
 
   /* the birth form: same checks as the app, calculation on the server */
@@ -68,7 +68,7 @@
   const chartScreen = on => { $('intakeSection').style.display = on ? 'none' : ''; $('appTabbar').classList.toggle('show', on); if (!on) $('results').classList.remove('show'); };
   async function cast(p) {
     profile = p; events = []; opened.clear(); $('results').classList.remove('show'); $('intakeSection').style.display = 'none';
-    const key = JSON.stringify([p.name, p.dob, p.tob, p.tz, p.lat, p.lon, p.place, $('aynSel') && $('aynSel').value, new Date().toDateString()]);
+    const key = JSON.stringify([await buildId(), p.name, p.dob, p.tob, p.tz, p.lat, p.lon, p.place, $('aynSel') && $('aynSel').value, new Date().toDateString()]);
     const saved = await recall(key);
     if (saved) apply(saved);
     else { const out = await ask(); if (!out) return chartScreen(false); remember(key, out.parts); }
@@ -77,6 +77,9 @@
   }
 
   /* the last chart stays on this phone, so reopening it the same day needs no waiting (cleared on sign out) */
+  // the saved chart is only reused while the server is the same version, so an update always shows up
+  let build = null;
+  const buildId = () => build || (build = Promise.race([fetch(window.CONFIG.API_BASE + '/api/health').then(r => r.json()).then(j => (j.data || j).build || ''), new Promise(r => setTimeout(() => r(''), 2500))]).catch(() => ''));
   const STORE = 'a69-chart', SLOT = '/__last-chart';
   async function recall(key) {
     try { const hit = await (await caches.open(STORE)).match(SLOT); const v = hit && await hit.json(); return v && v.key === key && Date.now() - v.at < 6 * 3600e3 ? v.parts : null; } catch (e) { return null; }
@@ -124,12 +127,13 @@
     return el ? { id: el.id, path } : null;
   }
   document.addEventListener('click', e => {
-    const t = e.target.closest('button,[role=button],a,[data-rl],summary'); if (!t || !t.__srv) return;
-    const go = e.target.closest('[data-go]'); if (go) { e.preventDefault(); e.stopPropagation(); switchAppTab(go.dataset.go); return; }
-    if (t.localName === 'summary' || t.localName === 'select' || t.localName === 'input' || (t.localName === 'a' && /^(https?:|mailto:|tel:)/.test(t.getAttribute('href') || ''))) return;
-    if (!t.closest('[data-rl]')) return;
+    // anything drawn by the server may have a tap handler on the server (often one shared handler on the page), so every tap there is sent
+    const t = e.target; if (!t || !t.__srv) return;
+    const go = t.closest('[data-go]'); if (go) { e.preventDefault(); e.stopPropagation(); switchAppTab(go.dataset.go); return; }
+    if (t.closest('summary,select,input,textarea,label') || t.closest('a[href^="http"],a[href^="mailto:"],a[href^="tel:"]')) return;
+    const at = address(t); if (!at || !profile) return;
     e.preventDefault(); e.stopPropagation();
-    const at = address(t); if (at && !busy && profile) ask(Object.assign({ type: 'click' }, at));
+    if (!busy) ask(Object.assign({ type: 'click' }, at));
   }, true);
   document.addEventListener('change', e => {
     const t = e.target; if (!t.__srv || !t.closest('[data-rl]')) return;
