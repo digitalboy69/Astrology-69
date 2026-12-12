@@ -83,15 +83,15 @@
 
   // While the visitor reads the chart, quietly fetch the two slowest pages, but only on a good connection and a visible tab
   async function warm(p) {
-    const c = navigator.connection || {}, good = !c.saveData && (!c.effectiveType || c.effectiveType === '4g') && navigator.onLine !== false;
+    const c = navigator.connection || {}, good = !c.saveData && navigator.onLine !== false;
     if (!good || document.hidden) return;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
-    for (const id of ['panel-vbday', 'panel-tithi']) {
-      if (profile !== p || document.hidden) return;
+    // both slow pages at the same time, so everything is on the phone within a moment of the chart showing
+    await Promise.all(['panel-vbday', 'panel-tithi'].map(async id => {
       const next = [{ type: 'open', id, path: [] }], k = await slot(next, zone, ayn), hit = await recall(k);
-      if (hit && Date.now() - hit.at < FRESH) continue;
-      try { const out = await API.screen({ profile: p, events: next, zone, ayanamsa: ayn }); remember(k, out.parts); } catch (e) { return; }
-    }
+      if (profile !== p || (hit && Date.now() - hit.at < FRESH)) return;
+      try { const out = await API.screen({ profile: p, events: next, zone, ayanamsa: ayn }); remember(k, out.parts); } catch (e) { /* the page will ask again when opened */ }
+    }));
   }
 
   /* the birth form: same checks as the app, calculation on the server */
@@ -115,7 +115,7 @@
     const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {}
-    (window.requestIdleCallback || (f => setTimeout(f, 3000)))(() => warm(p));
+    setTimeout(() => warm(p), 300);
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }
 
