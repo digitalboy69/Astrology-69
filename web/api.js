@@ -35,7 +35,7 @@
     }
     return v;
   });
-  const WORDS = { 400: 'Please check the details you entered.', 401: 'Please sign in again.', 402: 'This is a premium feature.', 403: 'This account cannot use the service.', 429: 'Too many requests. Please wait a few minutes.', 503: 'The service is under maintenance.' };
+  const WORDS = { 400: 'Please check the details you entered.', 401: 'Please sign in again.', 402: 'This part is in Premium. Upgrade to open it.', 403: 'This account cannot use the service.', 429: 'Too many requests. Please wait a few minutes.', 503: 'The service is under maintenance.' };
   async function call(path, body) {
     if (!C.API_BASE) throw fail('The calculation server is not connected yet.', 0);
     const t = await token(); let r;

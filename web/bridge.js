@@ -2,7 +2,8 @@
 (function () {
   const $ = id => document.getElementById(id), API = window.API;
   let profile = null, events = [], busy = false;
-  const toast = text => { let n = $('a69Toast'); if (!n) { n = document.createElement('div'); n.id = 'a69Toast'; n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;z-index:100001;padding:12px 14px;border-radius:12px;background:#151827;border:1px solid #8a6d2f;color:#f5d97b;font:14px system-ui;text-align:center'; document.body.append(n); } n.textContent = text; n.hidden = false; clearTimeout(n._t); n._t = setTimeout(() => { n.hidden = true; }, 5000); };
+  let lastTry = null;
+  const toast = (text, action) => { let n = $('a69Toast'); if (!n) { n = document.createElement('div'); n.id = 'a69Toast'; n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:96px;z-index:100001;padding:12px 14px;border-radius:12px;background:#151827;border:1px solid #8a6d2f;color:#f5d97b;font:14px system-ui;text-align:center'; document.body.append(n); } n.textContent = text; if (action) { const b = document.createElement('button'); b.textContent = action; b.style.cssText = 'margin-left:10px;padding:4px 12px;border-radius:99px;border:1px solid #8a6d2f;background:transparent;color:#f5d97b'; b.onclick = () => { n.hidden = true; lastTry && lastTry(); }; n.append(b); } n.hidden = false; clearTimeout(n._t); n._t = setTimeout(() => { n.hidden = true; }, action ? 12000 : 5000); };
 
   window.openExportModal = () => toast('Export is not connected to the server yet.');
 
@@ -38,14 +39,15 @@
 
   async function ask(extra) {
     const next = extra ? [...events, extra] : [];
+    const slow = setTimeout(() => toast('Waking up the server, one moment...'), 4000);
     busy = true; $('loadingOverlay') && $('loadingOverlay').classList.add('show');
     try {
       const out = await API.screen({ profile, events: next.slice(-40), zone: Intl.DateTimeFormat().resolvedOptions().timeZone, ayanamsa: ($('aynSel') && $('aynSel').value) || 'lahiri' });
       apply(out.parts); events = next;
       return out;
     } catch (e) {
-      toast(e.message); if (e.status === 401) { await API.signOut(); gate(); }
-    } finally { busy = false; $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
+      lastTry = () => ask(extra); toast(e.message, e.status === 402 ? null : 'Try again'); if (e.status === 401) { await API.signOut(); gate(); }
+    } finally { clearTimeout(slow); busy = false; $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
   }
 
   /* the birth form: same checks as the app, calculation on the server */
