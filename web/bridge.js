@@ -57,7 +57,10 @@
   }
   let pill = null;
   const wait = on => { if (!pill) { pill = document.createElement('div'); pill.textContent = 'Please wait a sec…'; pill.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:100001;padding:10px 18px;border-radius:99px;background:#151827;border:1px solid #8a6d2f;color:#f5d97b;font:14px system-ui'; document.body.append(pill); } pill.hidden = !on; };
+  let lastTap = 0, bgCtl = null;
+  const bgStop = () => { if (bgCtl) { bgCtl.abort(); bgCtl = null; } };   // priority 0: a tap always goes first, background loading steps aside
   async function ask(extra) {
+    if (extra) { lastTap = Date.now(); bgStop(); }
     const next = extra ? [...events, extra] : [];
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
     const kOne = extra ? await slot([extra], zone, ayn) : null;     // a choice drawn ahead of time (or an opened page) is saved by itself, whatever was tapped before
@@ -84,34 +87,49 @@
     } finally { clearTimeout(slow); clearTimeout(veil); busy = false; wait(false); $('loadingOverlay') && $('loadingOverlay').classList.remove('show'); }
   }
 
-  // While the visitor reads the chart, quietly fetch the two slowest pages, but only on a good connection and a visible tab
+  // Priority 1: background loading. One request at a time, only when the page is idle (no tap for 1.5 s, tab visible),
+  // and a tap cancels the request in flight; that job goes back to the front of the line and runs again later.
+  const SLICES = 6;
+  const quiet = p => new Promise(res => {
+    const go = () => {
+      if (profile !== p) return res(false);
+      if (busy || document.hidden || Date.now() - lastTap < 1500) return setTimeout(go, 500);
+      (window.requestIdleCallback || (f => setTimeout(f, 2000)))(() => res(true), { timeout: 2000 });
+    };
+    go();
+  });
   async function warm(p) {
-    const c = navigator.connection || {}, good = !c.saveData && navigator.onLine !== false;
-    if (!good || document.hidden) return;
+    const c = navigator.connection || {};
+    if (c.saveData || navigator.onLine === false) return;
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri';
-    // every divisional chart, lagna list and so on, drawn by the server ahead of time in three slices at once, each saved under its own tap
-    const SLICES = 3, bundleKey = await slot([{ type: 'bundle' }], zone, ayn);
-    if (!(await recall(bundleKey))) {
-      let okCount = 0;
-      await Promise.all([...Array(SLICES).keys()].map(async i => {
-        try {
-          const out = await API.bundle({ profile: p, zone, ayanamsa: ayn, shards: SLICES, shard: i });
+    const bundleKey = await slot([{ type: 'bundle' }], zone, ayn);
+    const jobs = [];
+    if (!(await recall(bundleKey))) for (let i = 0; i < SLICES; i++) jobs.push({ kind: 'slice', i });
+    for (const id of ['panel-vbday', 'panel-tithi']) jobs.push({ kind: 'open', id });
+    let failed = 0, sliceDone = 0, tries = 0;
+    while (jobs.length && tries++ < 40) {
+      if (!(await quiet(p))) return;
+      const job = jobs[0]; bgCtl = new AbortController();
+      try {
+        if (job.kind === 'slice') {
+          const out = await API.bundle({ profile: p, zone, ayanamsa: ayn, shards: SLICES, shard: job.i }, { signal: bgCtl.signal });
           if (profile !== p) return;
           for (const s of out.screens || []) {
             const main = await slot([s.ev], zone, ayn); await remember(main, s.parts);
             for (const a of s.alias || []) await remember(await slot([a], zone, ayn), null, main);   // the same screen under the address of the very first tap
           }
-          okCount++;
-        } catch (e) { /* those taps will simply ask the server */ }
-      }));
-      if (okCount === SLICES) remember(bundleKey, []);
+          sliceDone++;
+        } else {
+          const next = [{ type: 'open', id: job.id, path: [] }], k = await slot(next, zone, ayn), hit = await recall(k);
+          if (!(hit && Date.now() - hit.at < FRESH)) { const out = await API.screen({ profile: p, events: next, zone, ayanamsa: ayn }, { ms: 20000, signal: bgCtl.signal }); remember(k, out.parts); }
+        }
+        jobs.shift();
+      } catch (e) {
+        if (e && e.aborted) continue;                       // a tap cancelled it: same job again when idle
+        jobs.shift(); failed++;                              // timeouts and errors are not retried in the background
+      } finally { bgCtl = null; }
     }
-    // both slow pages at the same time, so everything is on the phone within a moment of the chart showing
-    await Promise.all(['panel-vbday', 'panel-tithi'].map(async id => {
-      const next = [{ type: 'open', id, path: [] }], k = await slot(next, zone, ayn), hit = await recall(k);
-      if (profile !== p || (hit && Date.now() - hit.at < FRESH)) return;
-      try { const out = await API.screen({ profile: p, events: next, zone, ayanamsa: ayn }); remember(k, out.parts); } catch (e) { /* the page will ask again when opened */ }
-    }));
+    if (sliceDone === SLICES && !failed) remember(bundleKey, []);
   }
 
   /* the birth form: same checks as the app, calculation on the server */
@@ -135,7 +153,7 @@
     const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {}
-    setTimeout(() => warm(p), 300);
+    lastTap = Date.now(); warm(p);          // starts only after 1.5 s without a tap
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }
 
@@ -172,6 +190,8 @@
   $('aynSel') && $('aynSel').addEventListener('change', () => { if (profile) cast(profile); });
 
   /* taps and choices inside the server-drawn parts go back to the server */
+  // Taps that only open, close or copy something on the page. Add a selector here (or mark an element data-ui-only) to keep a tap off the server.
+  const UI_ONLY = 'details,summary,[data-ui-only],[data-copy],.copy-btn';
   function address(el) {
     const path = [];
     while (el && !(el.id && el.__srv)) {
@@ -185,6 +205,7 @@
     // anything drawn by the server may have a tap handler on the server (often one shared handler on the page), so every tap there is sent
     const t = e.target; if (!t || !t.__srv) return;
     const go = t.closest('[data-go]'); if (go) { e.preventDefault(); e.stopPropagation(); switchAppTab(go.dataset.go); return; }
+    if (t.closest(UI_ONLY)) return;     // pure screen furniture is handled by the page's own scripts, no server
     if (t.closest('summary,select,input,textarea,label') || t.closest('a[href^="http"],a[href^="mailto:"],a[href^="tel:"]')) return;
     const at = address(t.closest('[data-rl]') || t); if (!at || !profile) return;
     e.preventDefault(); e.stopPropagation();

@@ -36,13 +36,26 @@
     return v;
   });
   const WORDS = { 400: 'Please check the details you entered.', 401: 'Please sign in again.', 402: 'This part is in Premium. Upgrade to open it.', 403: 'This account cannot use the service.', 429: 'Too many requests. Please wait a few minutes.', 503: 'The service is under maintenance.' };
-  async function call(path, body) {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // opt.ms = how long to wait (15 s for a tap, 20 s for background loading); opt.signal = lets the page cancel.
+  // One retry only, after 500 ms, and only for a dropped connection or a 502/503. Never after a timeout, a cancel or a 4xx.
+  async function call(path, body, opt) {
+    opt = opt || {};
     if (!C.API_BASE) throw fail('The calculation server is not connected yet.', 0);
     const t = await token(); let r;
-    // a weak mobile connection must not leave the spinner running for ever: give up after 45s, try once more
-    const send = () => fetch(C.API_BASE + path, { method: body ? 'POST' : 'GET', signal: AbortSignal.timeout ? AbortSignal.timeout(45000) : undefined, headers: Object.assign({ Authorization: 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined });
-    try { r = await send().catch(() => send()); }
-    catch (e) { throw fail('Could not reach the server. Check your connection.', 0); }
+    const send = () => {
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(new DOMException('timeout', 'TimeoutError')), opt.ms || 15000);
+      if (opt.signal) { if (opt.signal.aborted) ctl.abort(opt.signal.reason); else opt.signal.addEventListener('abort', () => ctl.abort(opt.signal.reason), { once: true }); }
+      return fetch(C.API_BASE + path, { method: body ? 'POST' : 'GET', signal: ctl.signal, headers: Object.assign({ Authorization: 'Bearer ' + t }, body ? { 'Content-Type': 'application/json' } : {}), body: body ? JSON.stringify(body) : undefined }).finally(() => clearTimeout(timer));
+    };
+    const why = e => e && e.name === 'TimeoutError' ? fail('The server took too long. Please try again.', 0, { timeout: true }) : e && e.name === 'AbortError' ? fail('Cancelled.', 0, { aborted: true }) : null;
+    try { r = await send(); }
+    catch (e) {
+      if (why(e)) throw why(e);
+      await sleep(500);
+      try { r = await send(); } catch (e2) { throw why(e2) || fail('Could not reach the server. Check your connection.', 0); }
+    }
+    if (r.status === 502 || r.status === 503) { await sleep(500); try { r = await send(); } catch (e3) { throw why(e3) || fail('Could not reach the server. Check your connection.', 0); } }
     let j = {}; try { j = revive(await r.text()); } catch (e) {}
     if (!r.ok || j.ok === false) throw fail(WORDS[r.status] || 'Something went wrong. Please try again.', r.status, { feature: j.feature });
     return j;
@@ -55,8 +68,8 @@
     async recover(email) { await sb('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email }) }); },
     async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); try { await caches.delete('a69-chart'); await caches.delete('a69-screens'); } catch (e) {} },
     me: () => call('/api/me'),
-    screen: body => call('/api/screen', body),
-    bundle: body => call('/api/bundle', body),
+    screen: (body, opt) => call('/api/screen', body, Object.assign({ ms: 15000 }, opt)),
+    bundle: (body, opt) => call('/api/bundle', body, Object.assign({ ms: 20000 }, opt)),
     async calc(name, body) {
       const key = name + JSON.stringify(body);
       if (cache.has(key)) return cache.get(key);
