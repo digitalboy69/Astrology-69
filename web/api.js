@@ -78,7 +78,7 @@
     }
     if (r.status === 502 || r.status === 503) { await sleep(500); try { r = await send(); } catch (e3) { throw why(e3) || fail('Could not reach the server. Check your connection.', 0); } }
     let j = {}; try { j = revive(await r.text()); } catch (e) {}
-    if (!r.ok || j.ok === false) throw fail(WORDS[r.status] || 'Something went wrong. Please try again.', r.status, { feature: j.feature });
+    if (!r.ok || j.ok === false) throw fail(WORDS[r.status] || 'Something went wrong. Please try again.', r.status, { feature: j.feature, locked: j.locked === true });
     return j;
   }
 
@@ -89,6 +89,7 @@
     async recover(email) { await sb('/auth/v1/recover', { method: 'POST', body: JSON.stringify({ email }) }); },
     async signOut() { try { const t = sess && sess.access_token; if (t) await sb('/auth/v1/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + t } }); } catch (e) {} save(null); cache.clear(); pass = null; passAt = 0; try { await caches.delete('a69-chart'); await caches.delete('a69-screens'); } catch (e) {} },
     me: () => call('/api/me'),
+    call: (path, body, opt) => call(path, body, opt),
     screen: (body, opt) => call('/api/screen', body, Object.assign({ ms: 15000 }, opt)),
     bundle: (body, opt) => call('/api/bundle', body, Object.assign({ ms: 20000 }, opt)),
     async calc(name, body) {
