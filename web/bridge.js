@@ -153,9 +153,33 @@
     const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {}
-    lastTap = Date.now(); warm(p);          // starts only after 1.5 s without a tap
+    lastTap = Date.now(); loadJson(p); warm(p);          // starts only after 1.5 s without a tap
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }
+
+
+  // Plain JSON from the API (chart, every divisional chart, dasha). The chart pictures are drawn from it here, so a D-chart tap shows at once; the server's text for that chart follows.
+  async function loadJson(p) {
+    const D = window.A69Draw; if (!D) return;
+    try {
+      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, ayn = ($('aynSel') && $('aynSel').value) || 'lahiri', k = await slot([{ type: 'json' }], zone, ayn);
+      let hit = await recall(k), data = hit && Date.now() - hit.at < FRESH ? hit.parts : null;
+      if (!data) {
+        const [y, m, d] = p.dob.split('-').map(Number), [hh, mm] = p.tob.split(':').map(Number);
+        data = (await API.call('/api/chart/bootstrap', { birth: { year: y, month: m, day: d, hour: hh, minute: mm, lat: p.lat, lon: p.lon, tz: p.tz, ayanamsa: ayn } }, { ms: 20000 })).data;
+        remember(k, data);                                    // saved with the screens (the field is called parts there)
+      }
+      if (profile === p) D.set(data.chart);
+    } catch (e) { /* the server-drawn screens still work */ }
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('[data-varga-quick],#vgRail .vg-tile[data-k]'), D = window.A69Draw;
+    if (!b || !D || !D.data) return;
+    const key = b.dataset.vargaQuick || b.dataset.k, old = document.querySelector('#vargaDisplayContainer svg.varga-chart-svg');
+    if (!old || !D.data.vargas[key]) return;
+    const m = /id="([nws])b\d+"/.exec(old.outerHTML), svg = D.svg(key, m ? m[1] : 'n');
+    if (svg) old.outerHTML = svg;
+  }, true);
 
   // the saved screens are only reused while the server is the same version, so an update always shows up
   let build = null;
