@@ -33,6 +33,7 @@
       el.innerHTML = p.html;
       el.querySelectorAll('*').forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name)) n.removeAttribute(a.name); }));
       own(el);
+      if (window.A69Pages) A69Pages.refresh(p.id);   // a block of this panel that comes from JSON goes back over the server's drawing
     }
     if (open && $(open.id)) { document.querySelectorAll('#results .app-panel').forEach(x => x.classList.toggle('active', x.id === open.id)); $('results').classList.add('show'); window.scrollTo(0, y); }
   }
@@ -153,12 +154,14 @@
     const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {}
+    if (window.A69Pages) A69Pages.reset(birthOf(p, ($('aynSel') && $('aynSel').value) || 'lahiri'));
     lastTap = Date.now(); loadJson(p); warm(p);          // starts only after 1.5 s without a tap
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }
 
 
   // Plain JSON from the API (chart, every divisional chart, dasha). The chart pictures are drawn from it here, so a D-chart tap shows at once; the server's text for that chart follows.
+  const birthOf = (p, ayn) => { const [y, m, d] = p.dob.split('-').map(Number), [hh, mm] = p.tob.split(':').map(Number); return { year: y, month: m, day: d, hour: hh, minute: mm, lat: p.lat, lon: p.lon, tz: p.tz, ayanamsa: ayn }; };
   async function loadJson(p) {
     const D = window.A69Draw; if (!D) return;
     try {
@@ -188,6 +191,7 @@
   const opened = new Set(), switchTo = window.switchAppTab;
   window.switchAppTab = function (id) {
     const r = switchTo.apply(this, arguments);
+    if (window.A69Pages && profile) A69Pages.open(id);
     if ((id === 'panel-vbday' || id === 'panel-tithi') && profile && !busy && !opened.has(id)) ask({ type: 'open', id, path: [] }).then(out => { if (out) opened.add(id); });
     return r;
   };

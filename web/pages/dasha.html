@@ -1,0 +1,54 @@
+<div class="dx">
+  <div class="dx-intro">Your life runs through nine planetary periods in a fixed 120-year cycle, starting from the Moon's nakshatra. Begins with <b data-t="intro.startLord"></b> (<span data-t="intro.balance"></span> years remaining at birth).</div>
+  <div data-if="now" data-with="now">
+    <div class="dx-now" data-var="--pc:color">
+      <div class="dx-now-top"><span class="dx-bigglyph" data-t="glyph"></span>
+        <div><div class="dx-eyebrow">You are in</div><h4 data-t="title"></h4><small data-t="sub"></small></div></div>
+      <div class="dx-bar big"><i data-style="width:pct%;background:color"></i></div>
+      <div class="dx-bar-lbl"><span data-t="from"></span><span data-t="pctText"></span><span data-t="to"></span></div>
+      <div class="dx-rungs"><template data-each="rungs"><button type="button" class="dx-rg" data-act="jump" data-i="i" data-var="--rc:color"><span class="dx-rg-rail"><b data-t="glyph"></b></span><span class="dx-rg-body"><small data-t="level"></small><strong data-t="lord"></strong></span><span class="dx-rg-end">until<br><span data-t="until"></span></span><span class="dx-rg-go">›</span></button></template></div>
+    </div>
+  </div>
+  <div data-if="!now"><div class="dx-now"><div class="dx-eyebrow">Today is outside this chart's 120-year range.</div></div></div>
+  <div class="dx-sec"><h5>🔎 Check any date &amp; time <span>all 6 levels at that moment</span></h5>
+    <div class="dx-chk"><div class="dx-chk-in">
+      <label>Date<input type="date" id="dxDate" data-act="chk"></label><label>Time<input type="time" id="dxTime" data-act="chk"></label>
+      <div class="dx-chk-q"><button type="button" data-act="q-now">Now</button><button type="button" data-act="q-birth">At birth</button><button type="button" data-act="q-open" class="gold">Open in navigator →</button></div></div>
+      <div id="dxChk" data-with="check">
+        <div data-if="!levels" class="pl-empty" data-t="empty"></div>
+        <div data-if="levels" class="dx-lvs"><template data-each="levels"><div class="dx-lv" data-var="--pc:color">
+          <div class="dx-lv-top"><span class="dx-lv-n" data-t="n"></span><small data-t="level"></small></div>
+          <div class="dx-lv-main"><span class="dx-dot" data-style="background:color" data-t="glyph"></span><b data-t="lord"></b></div>
+          <div class="dx-lv-path" data-if="path" data-t="path"></div>
+          <div class="dx-lv-dates"><span data-t="from"></span><br>→ <span data-t="to"></span></div>
+          <div class="dx-bar"><i data-style="width:pct%;background:color"></i></div>
+          <div class="dx-lv-foot"><span data-t="pctText"></span><span data-t="left"></span></div>
+        </div></template></div>
+      </div></div></div>
+  <div class="dx-sec"><h5>① Life timeline <span>0 – 120 years · tap a planet</span></h5>
+    <div class="dx-strip-scroll"><div class="dx-strip-wrap" data-with="strip">
+      <div class="dx-strip"><template data-each="segs"><button type="button" class="dx-seg" data-clsif="is-now:isNow" data-act="md" data-i="i" data-style="width:w%;background:color" data-attr="title:title"><span class="g" data-t="glyph"></span><span class="n" data-if="label" data-t="label"></span></button></template></div>
+      <div class="dx-ticks"><template data-each="ticks"><span data-style="left:left%" data-t="text"></span></template></div>
+      <div class="dx-today" data-if="today" data-with="today" data-style="left:left%"><span data-t="text"></span></div>
+    </div></div></div>
+  <div class="dx-sec"><h5>② Explore periods <span>drill down level by level</span></h5>
+    <div id="dxNav" class="dx-detail" data-with="nav">
+      <div class="dx-steps"><template data-each="steps"><button type="button" class="dx-st" data-clsif="cur:cur;has:has" data-act="lvl" data-i="i" data-off="disabled"><small data-t="name"></small><b data-t="text"></b></button></template></div>
+      <div data-with="head">
+        <div data-if="kind=all" class="dx-ctx"><div class="dx-ctx-t"><b data-t="title"></b><small data-t="sub"></small></div></div>
+        <div data-if="kind=one" class="dx-ctx" data-var="--pc:color"><div class="dx-ctx-bar">
+          <button type="button" class="dx-nav" data-act="sib" data-i="-1" data-off="!hasPrev" data-t="prevText"></button>
+          <button type="button" class="dx-nav up" data-act="up">↑ Up</button>
+          <button type="button" class="dx-nav" data-act="sib" data-i="1" data-off="!hasNext" data-t="nextText"></button></div>
+          <div class="dx-ctx-t"><span class="dx-bigglyph" data-t="glyph"></span><div><b data-t="title"></b><small data-t="sub"></small></div></div>
+          <div class="dx-bar big" data-if="pct"><i data-style="width:pct%;background:color"></i></div></div>
+      </div>
+      <div class="dx-lh"><h6 data-pre="listTitle"><span data-t="count"></span></h6><button type="button" class="dx-nowbtn" data-act="now">📍 Go to now</button></div>
+      <div class="dx-list"><template data-each="rows"><div class="dx-pr" data-cls="status" data-var="--rc:color"><span class="dx-pr-rail"><b data-t="glyph"></b></span>
+        <div class="dx-pr-card"><button type="button" class="dx-pr-h" data-act="in" data-i="idx" data-off="!drill"><span class="dx-pr-main"><strong data-t="name"></strong><small data-t="range"></small></span>
+          <span class="dx-pr-side"><span class="dx-pill" data-cls="pillCls" data-t="pill"></span><em data-t="length"></em></span><span class="dx-pr-go" data-if="drill">›</span></button>
+          <div class="dx-pr-foot"><span data-t="age"></span><span data-t="when"></span></div>
+          <div class="dx-bar" data-if="pct"><i data-style="width:pct%;background:color"></i></div></div></div></template></div>
+    </div>
+  </div>
+</div>
