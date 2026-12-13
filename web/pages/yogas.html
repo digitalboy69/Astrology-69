@@ -1,0 +1,18 @@
+<div class="yg">
+  <div class="yoga-empty-state" data-if="empty">No major classical yogas from this detection set were found in this chart. Covered: Pancha Mahapurusha, Gaja Kesari, Raja, Parivartana, Viparita Raja and Neecha Bhanga — many more exist in the classical texts.</div>
+  <div data-if="!empty">
+    <div class="yg-hero">
+      <div class="yg-big"><span data-t="count"></span><small>yogas found</small></div>
+      <div class="yg-big"><span style="color:var(--teal-bright)" data-t="good"></span><small>supportive</small></div>
+      <div class="yg-big"><span style="color:#E07070" data-t="bad"></span><small>challenging</small></div>
+    </div>
+    <div class="yg-intro">Yogas are classical planet-house-sign combinations believed to colour a chart's themes. Filter by type, then tap a card to read what it means. This is a focused, verified set — not every yoga in the texts.</div>
+    <div class="yg-chips"><template data-each="chips"><button type="button" class="yg-chip" data-clsif="on:on" data-attr="data-yg-f:k" data-var="--cc:cc" data-pre="label"><b data-t="n"></b></button></template></div>
+    <div class="yg-grid"><template data-each="cards"><div class="yoga-card yg-card" data-cls="cls" data-attr="data-yg-cat:cat" data-var="--cc:cc">
+      <button type="button" class="yg-head" data-yg-open><span class="yg-ico" data-t="icon"></span><span class="yg-title"><b class="yoga-card-name" data-t="name"></b><em data-t="label"></em></span><span class="yg-chev">▸</span></button>
+      <div class="yg-pl"><template data-each="pl"><span class="yg-p" data-var="--pc:color" data-t="label"></span></template></div>
+      <div class="yg-sum yoga-card-detail"><template data-each="sum"><b data-if="b" data-t="t"></b><span data-if="!b" data-t="t"></span></template></div>
+      <div class="yg-full yoga-card-detail" hidden><template data-each="full"><b data-if="b" data-t="t"></b><span data-if="!b" data-t="t"></span></template></div>
+    </div></template></div>
+  </div>
+</div>

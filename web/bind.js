@@ -39,6 +39,7 @@
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-yogas': { calc: 'view-yogas', mount: '.yg', file: 'pages/yogas.html', state: () => ({}), act: () => false },
     'panel-panchanga': { calc: 'view-panchanga', mount: '.pn', file: 'pages/panchanga.html', state: () => ({ date: null, time: null, mode: 'birth' }),
       params: (ctx, st) => ({ date: st.date, time: st.time, place: ctx.place || '' }),
       shape: (v, st) => Object.assign({}, v, { atBirth: st.mode === 'birth', atNow: st.mode === 'now' }),
@@ -119,6 +120,10 @@
     const f = t.closest && t.closest('[data-pl-f]');
     if (f && !f.__srv) { const k = f.getAttribute('data-pl-f'); let shown = 0; document.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c === f));
       document.querySelectorAll('.pl-card').forEach(c => { const ok = k === 'all' || (c.dataset.flags || '').split(' ').includes(k); c.hidden = !ok; if (ok) shown++; }); const em = document.getElementById('plEmpty'); if (em) em.hidden = shown > 0; return; }
+    const yf = t.closest && t.closest('[data-yg-f]');
+    if (yf && !yf.__srv) { const k = yf.getAttribute('data-yg-f'); document.querySelectorAll('.yg-chip').forEach(c => c.classList.toggle('on', c === yf)); document.querySelectorAll('.yg-card').forEach(c => { c.hidden = !(k === 'all' || c.dataset.ygCat === k); }); return; }
+    const yo = t.closest && t.closest('[data-yg-open]');
+    if (yo && !yo.__srv) { const card = yo.closest('.yg-card'), full = card.querySelector('.yg-full'), sum = card.querySelector('.yg-sum'), open = full.hidden; full.hidden = !open; sum.hidden = open; card.classList.toggle('open', open); return; }
     const m = document.getElementById('planetDetailModal'), go = t.closest && t.closest('[data-pd-go]');
     if (go && m && m.classList.contains('show') && ctx) { e.preventDefault(); e.stopImmediatePropagation(); planetPopup(go.getAttribute('data-pd-go') === '1' ? m.dataset.next : m.dataset.prev); return; }
     if (m && (t.closest('#pdModalClose') || t === m)) m.classList.remove('show');
