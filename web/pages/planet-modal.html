@@ -1,0 +1,14 @@
+<div id="tplPills"><template data-each="pills"><span class="pd-pill" data-cls="cls" data-t="text"></span></template></div>
+<div id="tplBlocks"><template data-each="blocks">
+  <div class="pd-blk" data-if="type=text"><div class="pd-blk-t" data-t="title"></div><div class="pd-jsub" style="font-size:13px;line-height:1.6;color:var(--text-main)" data-t="text"></div></div>
+  <div class="pd-blk" data-if="type=journey"><div class="pd-blk-t" data-t="title"></div><div class="pd-journey"><div class="pd-jtrack"><i data-style="width:pct%"></i><u data-style="left:pct%"></u></div>
+    <div class="pd-jlbl"><span>0°</span><b data-t="travelled"></b><span>30°</span></div><div class="pd-jsub" data-t="sub"></div></div></div>
+  <div class="pd-mini" data-if="type=mini"><template data-each="items"><div><small data-t="k"></small><b data-t="v"></b></div></template></div>
+  <div class="pd-blk" data-if="type=nak"><div class="pd-blk-t" data-t="title"></div><div class="pd-nak"><b data-t="name"></b><span data-t="pada"></span></div><div class="pd-jtrack thin"><i data-style="width:pct%"></i></div><div class="pd-jsub" data-t="sub"></div></div>
+  <div class="pd-blk" data-if="type=strength"><div class="pd-blk-t" data-t="title"></div><div class="pd-str"><b data-pre="value"> <small data-t="req"></small></b><span class="pd-pill" data-cls="cls" data-t="label"></span></div>
+    <div class="pd-jtrack thin"><i data-style="width:pct%;background:bg"></i></div><div class="pd-jsub" data-t="sub"></div></div>
+  <div class="pd-blk" data-if="type=chips"><div class="pd-blk-t" data-t="title"></div><div class="pl-achips"><template data-each="chips"><span class="pl-asp" data-t="."></span></template></div></div>
+  <div class="pd-blk" data-if="type=alerts"><div class="pd-blk-t" data-t="title"></div><template data-each="items"><div class="pd-alert" data-cls="cls"><b data-t="b"></b><span data-t="span"></span></div></template><div class="pd-jsub" data-if="!items.0" data-t="empty"></div></div>
+  <div class="pd-alert" data-if="type=alert" data-cls="cls"><b data-t="b"></b><span data-t="span"></span></div>
+  <div class="pd-blk" data-if="type=facts"><div class="pd-blk-t" data-t="title"></div><div class="pd-mini" style="grid-template-columns:repeat(2,1fr)"><template data-each="items"><div><small data-t="k"></small><b style="font-size:12.5px" data-t="v"></b></div></template></div></div>
+</template></div>

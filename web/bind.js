@@ -6,7 +6,7 @@
    data-attr="name:path"   attribute       data-cls="path" / data-clsif="cls:path;..."   classes
    data-off="path"         disabled        data-act, data-i="path|number"   buttons the page runner listens to */
 (function () {
-  const get = (o, p) => p === '' || p == null ? o : String(p).split('.').reduce((v, k) => v == null ? undefined : v[k], o);
+  const get = (o, p) => p === '' || p === '.' || p == null ? o : String(p).split('.').reduce((v, k) => v == null ? undefined : v[k], o);
   const test = (o, e) => { e = e.trim(); const neg = e[0] === '!'; if (neg) e = e.slice(1); const eq = e.indexOf('='); const v = eq < 0 ? (x => x != null && x !== false && x !== '')(get(o, e)) : String(get(o, e.slice(0, eq))) === e.slice(eq + 1); return neg ? !v : v; };
   const pairs = s => s.split(';').filter(Boolean).map(x => { const i = x.indexOf(':'); return [x.slice(0, i), x.slice(i + 1)]; });
   const val = (o, spec) => { const pct = spec.endsWith('%'), v = get(o, pct ? spec.slice(0, -1) : spec); return v == null ? '' : v + (pct ? '%' : ''); };
@@ -31,13 +31,14 @@
       } else bind(c, o);
     }
   }
-  window.A69Bind = { fill(box, tpl, data, old, keepSel) { const root = document.createElement('div'); root.innerHTML = tpl; for (const n of [...root.children]) bind(n, data); if (old && old.parentNode) { const keep = keepSel ? [...old.querySelectorAll(keepSel)].filter(k => k.parentNode === old) : []; old.replaceWith(...root.children); if (keep.length) (box.querySelector(':scope > .dx') || box).append(...keep); } else box.prepend(...root.children); } };
+  window.A69Bind = { render(tpl, data) { const root = document.createElement('div'); root.innerHTML = tpl; bind(root, data); return [...root.childNodes]; }, fill(box, tpl, data, old, keepSel) { const root = document.createElement('div'); root.innerHTML = tpl; for (const n of [...root.children]) bind(n, data); if (old && old.parentNode) { const keep = keepSel ? [...old.querySelectorAll(keepSel)].filter(k => k.parentNode === old) : []; old.replaceWith(...root.children); if (keep.length) (box.querySelector(':scope > .dx') || box).append(...keep); } else box.prepend(...root.children); } };
 })();
 
 /* Page runner: which pages come from JSON, what they ask the API, and what a tap changes. */
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-planets': { calc: 'view-planets', mount: '.pl', file: 'pages/planets.html', state: () => ({}), act: () => false },
     'panel-bhava': { calc: 'view-bhava', mount: '.bh', file: 'pages/bhava.html', state: () => ({}), act: () => false },
     'panel-avakahada': { calc: 'avakahada', mount: '.avk', file: 'pages/avakahada.html', state: () => ({}), act: () => false },
     'panel-dasha': {
@@ -89,6 +90,31 @@
       if (!y) return; ctx.state[box.id].chk = new Date(Date.UTC(y, m - 1, d, hh, mm) - ctx.birth.tz * 3600000).toISOString(); show(box.id);
     }, 300);
   });
+
+  // The planet popup (one shared window, opened from any page): the API sends its contents as JSON, the page's own HTML frame stays.
+  let mtpl = null;
+  async function planetPopup(name) {
+    if (!ctx) return;
+    let v; const key = 'planet:' + name;
+    try { v = ctx.cache.get(key) || (await window.API.call('/api/calc/view-planet', { birth: ctx.birth, params: { planet: name } }, { ms: 15000 })).data; } catch (e) { return; }
+    if (!v) return; ctx.cache.set(key, v);
+    if (!mtpl) { const d = document.createElement('div'); d.innerHTML = await (await fetch('../../web/pages/planet-modal.html')).text(); mtpl = { pills: d.querySelector('#tplPills').innerHTML, blocks: d.querySelector('#tplBlocks').innerHTML }; }
+    const $ = id => document.getElementById(id);
+    $('pdBox').style.setProperty('--pc', v.color); $('pdGlyph').textContent = v.glyph; $('pdTitle').textContent = v.title; $('pdSubtitle').textContent = v.subtitle; $('pdNote').textContent = v.note;
+    $('pdPills').replaceChildren(...window.A69Bind.render(mtpl.pills, v)); $('pdStatGrid').replaceChildren(...window.A69Bind.render(mtpl.blocks, v));
+    $('pdStrengthBtn').style.display = v.outer ? 'none' : ''; $('pdBox').scrollTop = 0; $('planetDetailModal').classList.add('show'); $('planetDetailModal').dataset.prev = v.nav.prev; $('planetDetailModal').dataset.next = v.nav.next;
+  }
+  // taps that only change what is shown (no data): the planet filter chips, the popup's close / previous / next
+  document.addEventListener('click', e => {
+    const t = e.target, pc = t.closest && t.closest('[data-planet-click]');
+    if (pc && ctx) { e.preventDefault(); e.stopImmediatePropagation(); planetPopup(pc.getAttribute('data-planet-click')); return; }
+    const f = t.closest && t.closest('[data-pl-f]');
+    if (f && !f.__srv) { const k = f.getAttribute('data-pl-f'); let shown = 0; document.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c === f));
+      document.querySelectorAll('.pl-card').forEach(c => { const ok = k === 'all' || (c.dataset.flags || '').split(' ').includes(k); c.hidden = !ok; if (ok) shown++; }); const em = document.getElementById('plEmpty'); if (em) em.hidden = shown > 0; return; }
+    const m = document.getElementById('planetDetailModal'), go = t.closest && t.closest('[data-pd-go]');
+    if (go && m && m.classList.contains('show') && ctx) { e.preventDefault(); e.stopImmediatePropagation(); planetPopup(go.getAttribute('data-pd-go') === '1' ? m.dataset.next : m.dataset.prev); return; }
+    if (m && (t.closest('#pdModalClose') || t === m)) m.classList.remove('show');
+  }, true);
   window.A69Pages = {
     ids: Object.keys(PAGES),
     reset(birth) { ctx = birth ? { birth, state: {}, cache: new Map(), last: {} } : null; },

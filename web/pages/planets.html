@@ -1,0 +1,23 @@
+<div class="pl">
+  <div class="pl-intro">Where every planet stood at birth. Tap any planet for its full story — use the filters to spot what stands out.</div>
+  <div class="pl-chips"><template data-each="chips"><button type="button" class="pl-chip" data-clsif="on:on" data-attr="data-pl-f:k" data-pre="label"><b data-t="n"></b></button></template></div>
+  <div class="pl-grid"><template data-each="cards"><button type="button" class="pl-card" data-attr="data-planet-click:name;data-flags:flags" data-var="--pc:color">
+    <span class="pl-top"><span class="pl-dot" data-style="background:color" data-t="glyph"></span><span class="pl-name"><b data-pre="nameSp"><em data-if="retro">℞</em></b><small data-t="nak"></small></span><span class="pl-house" data-t="house"></span></span>
+    <span class="pl-sign" data-pre="sign"><em data-t="deg"></em></span>
+    <span class="pl-track"><i data-style="width:pct%"></i></span>
+    <span class="pl-tags"><template data-each="tags"><span class="pl-tag" data-cls="cls" data-t="text"></span></template></span></button></template></div>
+  <div class="pl-grid pl-gulika" data-if="gulika" data-with="gulika"><div class="pl-card" data-flags="gulika" data-var="--pc:color">
+    <span class="pl-top"><span class="pl-dot" data-style="background:color">Gu</span><span class="pl-name"><b>Gulika <em>(Mandi)</em></b><small data-t="nak"></small></span><span class="pl-house" data-t="house"></span></span>
+    <span class="pl-sign" data-pre="sign"><em data-t="deg"></em></span>
+    <span class="pl-track"><i data-style="width:pct%"></i></span>
+    <span class="pl-tags"><span class="pl-tag">Son of Saturn · upagraha point</span></span>
+    <span class="pl-note" data-t="note"></span></div></div>
+  <div class="pl-empty" id="plEmpty" hidden>No planets match this filter in your chart.</div>
+  <div class="pl-sec"><h5>Outer planets <span>Modern · tap for details</span></h5><div class="pl-grid"><template data-each="outer"><button type="button" class="pl-card" data-flags="outer" data-attr="data-planet-click:name" data-var="--pc:color">
+    <span class="pl-top"><span class="pl-dot" data-style="background:color" data-t="glyph"></span><span class="pl-name"><b data-pre="nameSp"><em data-if="retro">℞</em></b><small data-t="nak"></small></span><span class="pl-house" data-t="house"></span></span>
+    <span class="pl-sign" data-pre="sign"><em data-t="deg"></em></span>
+    <span class="pl-track"><i data-style="width:pct%"></i></span>
+    <span class="pl-tags"><span class="pl-tag" data-t="role"></span></span></button></template></div>
+    <div class="pl-asplist" style="margin-top:10px"><template data-each="outerAsp"><div class="pl-arow" data-attr="data-planet-click:name"><span class="pl-dot sm" data-style="background:color" data-t="glyph"></span><span class="pl-an"><b data-t="name"></b><small data-t="house"></small></span><span class="pl-achips"><template data-each="chips"><span class="pl-asp" data-t="."></span></template></span></div></template></div></div>
+  <div class="pl-sec"><h5>Who looks at whom <span>Drishti · aspected houses</span></h5><div class="pl-asplist"><template data-each="asp"><div class="pl-arow" data-attr="data-planet-click:name"><span class="pl-dot sm" data-style="background:color" data-t="glyph"></span><span class="pl-an"><b data-t="name"></b><small data-t="house"></small></span><span class="pl-achips"><template data-each="chips"><span class="pl-asp" data-t="."></span></template></span></div></template></div></div>
+</div>
