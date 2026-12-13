@@ -36,7 +36,9 @@
 
 /* Page runner: which pages come from JSON, what they ask the API, and what a tap changes. */
 (function () {
+  // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-avakahada': { calc: 'avakahada', mount: '.avk', file: 'pages/avakahada.html', state: () => ({}), act: () => false },
     'panel-dasha': {
       url: '/api/view/dasha', mount: '.dx', keep: ':scope > .dtf', file: 'pages/dasha.html', state: () => ({ path: null, at: null, chk: null }),
       // what each button does to the request (the server works out the new page)
@@ -64,9 +66,9 @@
   async function show(id) {
     const P = PAGES[id], box = document.getElementById(id); if (!P || !box || !ctx) return;
     const st = ctx.state[id] || (ctx.state[id] = P.state());
-    const body = { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = JSON.stringify(body) + new Date().toDateString();
+    const body = P.calc ? { birth: ctx.birth, params: {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + new Date().toDateString();
     let v = ctx.cache.get(key);
-    if (!v) { try { v = (await window.API.call(P.url, body, { ms: 15000 })).view; } catch (e) { box.textContent = e.message; return; } ctx.cache.set(key, v); }
+    if (!v) { try { const r = await window.API.call(P.calc ? '/api/calc/' + P.calc : P.url, body, { ms: 15000 }); v = P.calc ? r.data : r.view; } catch (e) { return; } ctx.cache.set(key, v); }   // locked or offline: the server-drawn block stays
     ctx.last[id] = v; if (st.path === null && v.nav) st.path = v.nav.path;   // the server picks the first view
     if (!tpls.has(id)) tpls.set(id, await (await fetch('../../web/' + P.file)).text());
     window.A69Bind.fill(box, tpls.get(id), v, box.querySelector(P.mount), P.keep);   // only this page's main block; other blocks of the panel are still the server's
