@@ -1,0 +1,28 @@
+<div class="pn">
+  <div class="pn-bar">
+    <div class="pn-fields">
+      <label>Date<input type="date" id="pnDate" data-act="pn-in" data-attr="value:date"></label>
+      <label>Time<input type="time" id="pnTime" data-act="pn-in" data-attr="value:time"></label>
+    </div>
+    <div class="pn-quick"><button type="button" data-act="pn-birth" data-clsif="on:atBirth">At birth</button><button type="button" data-act="pn-now" data-clsif="on:atNow">Now</button></div>
+  </div>
+  <div id="pnBody">
+    <div class="meta-err" data-if="error" data-t="error"></div>
+    <div data-if="!error">
+      <div class="pn-for">Computed for <b data-t="forText"></b> · <span data-t="place"></span> · <span data-t="tzText"></span></div>
+      <div class="pn-limbs"><template data-each="limbs"><div class="pn-limb" data-var="--pc:color"><small data-t="label"></small><b data-t="name"></b><span class="pn-sub" data-t="sub"></span><div class="pn-bar2"><i data-style="width:pct%"></i></div><span class="pn-end" data-t="end"></span></div></template></div>
+      <div class="pn-facts"><template data-each="facts"><div><small data-t="k"></small><b data-t="v"></b></div></template></div>
+      <div class="pn-chips"><template data-each="chips"><span data-pre="text"><em data-if="em" data-t="em"></em></span></template></div>
+      <div class="pn-sec" data-if="day" data-with="day"><h5>Day timeline <span data-t="sub"></span></h5>
+        <div class="pn-track"><template data-each="marks"><i data-attr="title:title" data-style="left:left%;width:width%;background:color"></i></template><u data-if="now" data-style="left:now%"></u></div>
+        <div class="pn-tl"><span data-t="from"></span><span>Midday</span><span data-t="to"></span></div>
+        <div class="pn-plist"><template data-each="rows"><div class="pn-prow" data-var="--pc:color"><span class="pn-dot"></span><b data-t="name"></b><span data-t="range"></span><em data-t="tag"></em></div></template></div></div>
+      <div class="pn-sec" data-if="!day"><div class="pl-empty">The Sun does not rise and set normally at this latitude and date, so day-based timings are unavailable.</div></div>
+      <div class="pn-sec chg" data-if="chg" data-with="chg"><h5>Choghadiya <span data-t="sub"></span></h5>
+        <div class="chg-grid"><template data-each="cols"><div class="chg-col"><h6 data-t="title"></h6><template data-each="rows"><div class="chg-r" data-cls="cls"><b data-t="name"></b><span data-t="range"></span><em data-t="tag"></em></div></template></div></template></div>
+        <details class="chg-d"><summary>What each name means</summary><div class="chg-keys"><template data-each="keys"><div data-post="text"><b data-cls="cls" data-t="name"></b></div></template></div>
+          <p class="pn-note">Choghadiya is a popular almanac practice, not a rule from Parashara. Many families prefer Abhijit Muhurta and avoid Rahu Kalam on top of it. Use it as guidance.</p></details></div>
+      <div class="pn-note">Vedic day runs sunrise to sunrise, so births before sunrise take the previous weekday. Sunrise uses the upper limb with standard refraction (−0.833°). Lunar month is the Amanta (new-moon to new-moon) system; Purnimanta calendars name the Krishna fortnight one month later. Vishti karana is traditionally avoided for new beginnings.</div>
+    </div>
+  </div>
+</div>

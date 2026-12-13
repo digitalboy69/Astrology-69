@@ -154,7 +154,7 @@
     const out = await ask(); if (!out) return chartScreen(false);
     if (profile !== p) return;
     try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (x) {}
-    if (window.A69Pages) A69Pages.reset(birthOf(p, ($('aynSel') && $('aynSel').value) || 'lahiri'));
+    if (window.A69Pages) A69Pages.reset(birthOf(p, ($('aynSel') && $('aynSel').value) || 'lahiri'), (p.place || '').split(',')[0]);
     lastTap = Date.now(); loadJson(p); warm(p);          // starts only after 1.5 s without a tap
     chartScreen(true); $('results').classList.add('show'); try { switchAppTab('panel-home'); } catch (x) {} window.scrollTo(0, 0);
   }

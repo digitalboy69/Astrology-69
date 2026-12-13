@@ -18,10 +18,11 @@
     for (const [k, p] of pairs(el.getAttribute('data-var') || '')) el.style.setProperty(k, val(o, p));
     for (const [k, p] of pairs(el.getAttribute('data-attr') || '')) el.setAttribute(k, val(o, p));
     for (const [k, p] of pairs(el.getAttribute('data-clsif') || '')) if (get(o, p)) el.classList.add(k);
-    if (el.hasAttribute('data-cls')) { const c = get(o, el.getAttribute('data-cls')); if (c) el.classList.add(c); }
+    if (el.hasAttribute('data-cls')) { const c = get(o, el.getAttribute('data-cls')); if (c) el.classList.add(...String(c).split(/\s+/).filter(Boolean)); }
     if (el.hasAttribute('data-off') && test(o, el.getAttribute('data-off'))) el.setAttribute('disabled', '');
     if (el.hasAttribute('data-i')) { const s = el.getAttribute('data-i'), v = get(o, s); el.setAttribute('data-i', v === undefined ? s : v); }
     if (el.hasAttribute('data-pre')) el.prepend(document.createTextNode(String(get(o, el.getAttribute('data-pre')) ?? '')));
+    if (el.hasAttribute('data-post')) el.append(document.createTextNode(String(get(o, el.getAttribute('data-post')) ?? '')));
     if (el.hasAttribute('data-t')) { const v = get(o, el.getAttribute('data-t')); el.textContent = v == null ? '' : v; return; }
     for (const c of [...el.children]) {
       if (c.localName === 'template' && c.hasAttribute('data-each')) {
@@ -38,13 +39,23 @@
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-panchanga': { calc: 'view-panchanga', mount: '.pn', file: 'pages/panchanga.html', state: () => ({ date: null, time: null, mode: 'birth' }),
+      params: (ctx, st) => ({ date: st.date, time: st.time, place: ctx.place || '' }),
+      shape: (v, st) => Object.assign({}, v, { atBirth: st.mode === 'birth', atNow: st.mode === 'now' }),
+      act: (a, s, v, el, ctx) => {
+        if (a === 'pn-birth') { s.date = null; s.time = null; s.mode = 'birth'; }
+        else if (a === 'pn-now') { const n = new Date(Date.now() + ctx.birth.tz * 3600000), p2 = x => String(x).padStart(2, '0'); s.date = n.getUTCFullYear() + '-' + p2(n.getUTCMonth() + 1) + '-' + p2(n.getUTCDate()); s.time = p2(n.getUTCHours()) + ':' + p2(n.getUTCMinutes()); s.mode = 'now'; }
+        else if (a === 'pn-in') { const d = document.getElementById('pnDate').value; if (!d) return false; s.date = d; s.time = document.getElementById('pnTime').value || '00:00'; s.mode = null; }
+        else return false;
+        return true;
+      } },
     'panel-planets': { calc: 'view-planets', mount: '.pl', file: 'pages/planets.html', state: () => ({}), act: () => false },
     'panel-bhava': { calc: 'view-bhava', mount: '.bh', file: 'pages/bhava.html', state: () => ({}), act: () => false },
     'panel-avakahada': { calc: 'avakahada', mount: '.avk', file: 'pages/avakahada.html', state: () => ({}), act: () => false },
     'panel-dasha': {
       url: '/api/view/dasha', mount: '.dx', keep: ':scope > .dtf', file: 'pages/dasha.html', state: () => ({ path: null, at: null, chk: null }),
       // what each button does to the request (the server works out the new page)
-      act: (a, s, v, el) => {
+      act: (a, s, v, el, ctx) => {
         const i = +el.getAttribute('data-i'), w = (v && v.where) || {};
         if (a === 'jump') { s.at = null; s.path = (w.now || []).slice(0, Math.min(5, i + 1)); }
         else if (a === 'md') { s.at = null; s.path = [i]; }
@@ -56,9 +67,11 @@
         else if (a === 'q-now') s.chk = new Date().toISOString();
         else if (a === 'q-birth') s.chk = new Date(Date.parse(w.birth) + 10000).toISOString();
         else if (a === 'q-open') { s.at = s.chk || (v && v.check && v.check.at); s.path = (w.chk || []).slice(0, 4); }
+        else if (a === 'chk') { const [y, m, d] = document.getElementById('dxDate').value.split('-').map(Number), [hh, mm] = (document.getElementById('dxTime').value || '00:00').split(':').map(Number); if (!y) return false; s.chk = new Date(Date.UTC(y, m - 1, d, hh, mm) - ctx.birth.tz * 3600000).toISOString(); }
         else return false;
         return true;
       },
+      after: (v, st, ctx, local) => { const d = document.getElementById('dxDate'), t = document.getElementById('dxTime'); if (d && v.check) { const [ds, ts] = local(v.check.at, ctx.birth.tz); d.value = ds; t.value = ts; } },
     },
   };
   const tpls = new Map(), seen = new Map();
@@ -68,29 +81,24 @@
   async function show(id) {
     const P = PAGES[id], box = document.getElementById(id); if (!P || !box || !ctx) return;
     const st = ctx.state[id] || (ctx.state[id] = P.state());
-    const body = P.calc ? { birth: ctx.birth, params: {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + new Date().toDateString();
+    const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + new Date().toDateString();
     let v = ctx.cache.get(key);
     if (!v) { try { const r = await window.API.call(P.calc ? '/api/calc/' + P.calc : P.url, body, { ms: 15000 }); v = P.calc ? r.data : r.view; } catch (e) { return; } ctx.cache.set(key, v); }   // locked or offline: the server-drawn block stays
     ctx.last[id] = v; if (st.path === null && v.nav) st.path = v.nav.path;   // the server picks the first view
     if (!tpls.has(id)) tpls.set(id, await (await fetch('../../web/' + P.file)).text());
-    window.A69Bind.fill(box, tpls.get(id), v, box.querySelector(P.mount), P.keep);   // only this page's main block; other blocks of the panel are still the server's
-    const d = document.getElementById('dxDate'), t = document.getElementById('dxTime');
-    if (d && v.check) { const [ds, ts] = local(v.check.at, ctx.birth.tz); d.value = ds; t.value = ts; }
+    window.A69Bind.fill(box, tpls.get(id), P.shape ? P.shape(v, st) : v, box.querySelector(P.mount), P.keep);   // only this page's main block; other blocks of the panel are still the server's
+    if (P.after) P.after(v, st, ctx, local);
   }
   document.addEventListener('click', e => {
     const el = e.target.closest && e.target.closest('[data-act]'), box = el && el.closest('.app-panel'), P = box && PAGES[box.id];
     if (!P || !ctx || el.disabled) return;
-    const st = ctx.state[box.id]; if (P.act(el.getAttribute('data-act'), st, ctx.last[box.id], el)) show(box.id);
+    const st = ctx.state[box.id]; if (P.act(el.getAttribute('data-act'), st, ctx.last[box.id], el, ctx)) show(box.id);
   });
   let timer = 0;
   document.addEventListener('input', e => {
-    const el = e.target, box = el.closest && el.closest('.app-panel'), P = box && PAGES[box.id]; if (!P || !ctx || el.getAttribute('data-act') !== 'chk') return;
-    clearTimeout(timer); timer = setTimeout(() => {
-      const [y, m, d] = document.getElementById('dxDate').value.split('-').map(Number), [hh, mm] = (document.getElementById('dxTime').value || '00:00').split(':').map(Number);
-      if (!y) return; ctx.state[box.id].chk = new Date(Date.UTC(y, m - 1, d, hh, mm) - ctx.birth.tz * 3600000).toISOString(); show(box.id);
-    }, 300);
+    const el = e.target, box = el.closest && el.closest('.app-panel'), P = box && PAGES[box.id]; if (!P || !ctx || !el.getAttribute('data-act')) return;
+    clearTimeout(timer); timer = setTimeout(() => { if (P.act(el.getAttribute('data-act'), ctx.state[box.id], ctx.last[box.id], el, ctx)) show(box.id); }, 300);
   });
-
   // The planet popup (one shared window, opened from any page): the API sends its contents as JSON, the page's own HTML frame stays.
   let mtpl = null;
   async function planetPopup(name) {
@@ -117,7 +125,7 @@
   }, true);
   window.A69Pages = {
     ids: Object.keys(PAGES),
-    reset(birth) { ctx = birth ? { birth, state: {}, cache: new Map(), last: {} } : null; },
+    reset(birth, place) { ctx = birth ? { birth, place, state: {}, cache: new Map(), last: {} } : null; },
     open(id) { if (PAGES[id]) show(id); },
     refresh(id) { if (PAGES[id] && ctx && ctx.last[id]) { const v = ctx.last[id]; show(id); } },
   };
