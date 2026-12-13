@@ -1,0 +1,15 @@
+<div class="bh">
+  <div class="tr-intro">Whole-sign houses give each planet the house of its sign. <b>Bhava Chalit</b> (Sripati) instead centres each house on its madhya and ends it halfway to the next, so a planet near a sign edge can shift to the neighbouring house.</div>
+  <div class="tr-hero">
+    <div class="tr-card" style="--pc:#D4AF37"><small>Lagna · Bhava 1 centre</small><b data-t="asc"></b></div>
+    <div class="tr-card" style="--pc:#5EC4B7"><small>Midheaven · Bhava 10 centre</small><b data-t="mc"></b></div>
+    <div class="tr-card" data-clsif="on:movedOn" style="--pc:#E0A64A"><small>Planets changing house</small><b data-t="movedCount"></b><span data-t="movedText"></span></div>
+  </div>
+  <div class="tr-sec" data-if="movedOn"><h5>Shifted planets <span>whole-sign → Bhava Chalit</span></h5><div class="dx-list"><template data-each="shifted"><div class="dx-row"><div class="dx-row-h" style="cursor:default"><span class="dx-dot" data-style="background:color" data-t="glyph"></span><span class="dx-row-main"><b data-t="title"></b><small data-t="sub"></small></span></div></div></template></div></div>
+  <div class="tr-sec"><h5>The 12 bhavas <span>tap a planet for details</span></h5><div class="bh-grid"><template data-each="houses"><div class="bh-card" data-clsif="has:has">
+    <div class="bh-top"><span class="bh-n" data-t="n"></span><span class="bh-sign" data-pre="sign"><small>whole-sign house</small></span></div>
+    <div class="bh-mid"><small>Madhya (centre)</small><b data-t="madhya"></b></div>
+    <div class="bh-span"><small>Spans</small><span data-t="begin"></span><span data-pre="endText"></span></div>
+    <div class="bh-pl"><template data-each="planets"><span class="bh-p" data-clsif="moved:moved" data-var="--pc:color" data-attr="data-planet-click:name" data-pre="label"><em data-if="moved" data-t="from"></em></span></template><span class="bh-empty" data-if="!has">empty</span></div></div></template></div></div>
+  <div class="pn-note">Sripati method: the Lagna and Midheaven are the centres of houses 1 and 10; the arcs between them are divided into equal thirds to place the other centres; each house ends at the midpoint between neighbouring centres. Positions are sidereal (Lahiri).</div>
+</div>

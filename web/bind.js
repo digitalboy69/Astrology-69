@@ -21,7 +21,7 @@
     if (el.hasAttribute('data-cls')) { const c = get(o, el.getAttribute('data-cls')); if (c) el.classList.add(c); }
     if (el.hasAttribute('data-off') && test(o, el.getAttribute('data-off'))) el.setAttribute('disabled', '');
     if (el.hasAttribute('data-i')) { const s = el.getAttribute('data-i'), v = get(o, s); el.setAttribute('data-i', v === undefined ? s : v); }
-    if (el.hasAttribute('data-pre')) el.prepend(document.createTextNode(String(get(o, el.getAttribute('data-pre')) ?? '') + ' '));
+    if (el.hasAttribute('data-pre')) el.prepend(document.createTextNode(String(get(o, el.getAttribute('data-pre')) ?? '')));
     if (el.hasAttribute('data-t')) { const v = get(o, el.getAttribute('data-t')); el.textContent = v == null ? '' : v; return; }
     for (const c of [...el.children]) {
       if (c.localName === 'template' && c.hasAttribute('data-each')) {
@@ -38,6 +38,7 @@
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-bhava': { calc: 'view-bhava', mount: '.bh', file: 'pages/bhava.html', state: () => ({}), act: () => false },
     'panel-avakahada': { calc: 'avakahada', mount: '.avk', file: 'pages/avakahada.html', state: () => ({}), act: () => false },
     'panel-dasha': {
       url: '/api/view/dasha', mount: '.dx', keep: ':scope > .dtf', file: 'pages/dasha.html', state: () => ({ path: null, at: null, chk: null }),
