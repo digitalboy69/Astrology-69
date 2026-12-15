@@ -41,6 +41,7 @@
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-sandhi': { calc: 'view-sandhi', mount: '#sandhiResults', file: 'pages/sandhi.html', manual: true, live: true, state: () => ({}), act: () => false },
     'panel-bhavabala': { calc: 'view-bhavabala', mount: '.bb', file: 'pages/bhavabala.html', state: () => ({ mode: 'house' }),
       shape: (v, st) => Object.assign({}, v, { list: st.mode === 'rank' ? v.rankOrder.map(i => v.rows[i]) : v.rows, isHouse: st.mode !== 'rank', isRank: st.mode === 'rank' }),
       act: (a, s) => { if (a === 'bb-house') s.mode = 'house'; else if (a === 'bb-rank') s.mode = 'rank'; else return false; return true; } },
@@ -92,7 +93,7 @@
   async function show(id) {
     const P = PAGES[id], box = document.getElementById(id); if (!P || !box || !ctx) return;
     const st = ctx.state[id] || (ctx.state[id] = P.state());
-    const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + new Date().toDateString();
+    const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + (P.live ? Date.now() : new Date().toDateString());
     let v = ctx.cache.get(key);
     if (!v) { try { const r = await window.API.call(P.calc ? '/api/calc/' + P.calc : P.url, body, { ms: 15000 }); v = P.calc ? r.data : r.view; } catch (e) { return; } ctx.cache.set(key, v); }   // locked or offline: the server-drawn block stays
     ctx.last[id] = v; if (st.path === null && v.nav) st.path = v.nav.path;   // the server picks the first view
@@ -152,6 +153,7 @@
     const f = t.closest && t.closest('[data-pl-f]');
     if (f && !f.__srv) { const k = f.getAttribute('data-pl-f'); let shown = 0; document.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c === f));
       document.querySelectorAll('.pl-card').forEach(c => { const ok = k === 'all' || (c.dataset.flags || '').split(' ').includes(k); c.hidden = !ok; if (ok) shown++; }); const em = document.getElementById('plEmpty'); if (em) em.hidden = shown > 0; return; }
+    if (ctx && t.closest && t.closest('#sandhiCalcBtn')) { e.preventDefault(); show('panel-sandhi'); return; }
     const br = t.closest && t.closest('.bb-row');
     if (br && !br.__srv && ctx) { e.preventDefault(); const d = document.getElementById('bb' + br.dataset.h); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
     const at = t.closest && t.closest('.avx-tab');
@@ -168,10 +170,14 @@
     if (go && m && m.classList.contains('show') && ctx) { e.preventDefault(); e.stopImmediatePropagation(); planetPopup(go.getAttribute('data-pd-go') === '1' ? m.dataset.next : m.dataset.prev); return; }
     if (m && (t.closest('#pdModalClose') || t === m)) m.classList.remove('show');
   }, true);
+  // live countdowns: any cell with data-until counts down to that moment (display only; the moment itself comes from the API)
+  const hms = ms => { let s = Math.max(0, Math.round(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
+    return d > 0 ? d + 'd ' + h + 'h ' + pad(m) + 'm' : h > 0 ? h + 'h ' + pad(m) + 'm ' + pad(s) + 's' : m > 0 ? m + 'm ' + pad(s) + 's' : s + 's'; };
+  setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-until]').forEach(c => { if (!c.offsetParent) return; const r = +c.getAttribute('data-until') - Date.now(); c.textContent = r <= 0 ? 'now →' : hms(r); }); }, 1000);
   window.A69Pages = {
     ids: Object.keys(PAGES),
     reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; },
-    open(id) { if (PAGES[id]) show(id); },
-    refresh(id) { const box = document.getElementById(id); if (PAGES[id] && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
+    open(id) { if (PAGES[id] && !PAGES[id].manual) show(id); },
+    refresh(id) { const box = document.getElementById(id); if (PAGES[id] && !PAGES[id].manual && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };
 })();
