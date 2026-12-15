@@ -4,6 +4,7 @@
    data-with="a"           look inside a    data-each="list" on a <template>   one copy per item
    data-style="prop:path"  style ("w:pct%" adds %)    data-var="--x:path"   css variable
    data-attr="name:path"   attribute       data-cls="path" / data-clsif="cls:path;..."   classes
+   data-before="a"       text placed just before this element
    data-off="path"         disabled        data-act, data-i="path|number"   buttons the page runner listens to */
 (function () {
   const get = (o, p) => p === '' || p === '.' || p == null ? o : String(p).split('.').reduce((v, k) => v == null ? undefined : v[k], o);
@@ -22,6 +23,7 @@
     if (el.hasAttribute('data-off') && test(o, el.getAttribute('data-off'))) el.setAttribute('disabled', '');
     if (el.hasAttribute('data-i')) { const s = el.getAttribute('data-i'), v = get(o, s); el.setAttribute('data-i', v === undefined ? s : v); }
     if (el.hasAttribute('data-pre')) el.prepend(document.createTextNode(String(get(o, el.getAttribute('data-pre')) ?? '')));
+    if (el.hasAttribute('data-before')) el.before(document.createTextNode(String(get(o, el.getAttribute('data-before')) ?? '')));
     if (el.hasAttribute('data-post')) el.append(document.createTextNode(String(get(o, el.getAttribute('data-post')) ?? '')));
     if (el.hasAttribute('data-t')) { const v = get(o, el.getAttribute('data-t')); el.textContent = v == null ? '' : v; return; }
     for (const c of [...el.children]) {
@@ -39,6 +41,7 @@
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-ashtakavarga': { calc: 'view-ashtakavarga', mount: '.avx', file: 'pages/ashtakavarga.html', state: () => ({}), act: () => false, after: v => { window.__avV = v; } },
     'panel-yogas': { calc: 'view-yogas', mount: '.yg', file: 'pages/yogas.html', state: () => ({}), act: () => false },
     'panel-overview': { calc: 'view-overview', mount: '.ov', file: 'pages/overview.html', state: () => ({}), act: () => false,
       params: (ctx) => ({ name: ctx.name || '', place: ctx.place || '' }),
@@ -128,6 +131,17 @@
     $('pdPills').replaceChildren(...window.A69Bind.render(mtpl.pills, v)); $('pdStatGrid').replaceChildren(...window.A69Bind.render(mtpl.blocks, v));
     $('pdStrengthBtn').style.display = v.outer ? 'none' : ''; $('pdBox').scrollTop = 0; $('planetDetailModal').classList.add('show'); $('planetDetailModal').dataset.prev = v.nav.prev; $('planetDetailModal').dataset.next = v.nav.next;
   }
+  // Ashtakavarga: a sign tile opens its detail, which the JSON already holds
+  function avDetail(t) {
+    const P = window.__avV.panels.find(p => p.k === t.dataset.k), T = P.tiles.find(x => String(x.s) === t.dataset.s), D = T.det, el = id => document.createElement(id);
+    t.closest('.avx-panel').querySelectorAll('.avx-t').forEach(x => x.classList.toggle('sel', x === t));
+    const mk = (tag, cls, txt) => { const n = el(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; };
+    const head = mk('div', 'avx-dh'); head.append(mk('b', '', D.head.name), mk('span', '', D.head.span), mk('em', '', D.head.em));
+    const box = document.getElementById('avd-' + t.dataset.k), body = mk('div', D.chips ? 'avx-ch' : '');
+    if (D.rows) D.rows.forEach(r => { const row = mk('div', 'avx-r'), i = el('i'), u = el('u'); u.style.width = r.w + '%'; i.append(u); row.append(mk('span', '', r.label), i, mk('b', '', r.v)); body.append(row); });
+    if (D.chips) D.chips.forEach(c => { const s = mk('span', c.cls, c.mark); s.append(mk('small', '', c.small)); body.append(s); });
+    box.replaceChildren(head, ...(D.rows ? [...body.children] : [body]));
+  }
   // taps that only change what is shown (no data): the planet filter chips, the popup's close / previous / next
   document.addEventListener('click', e => {
     const t = e.target, pc = t.closest && t.closest('[data-planet-click]');
@@ -135,6 +149,10 @@
     const f = t.closest && t.closest('[data-pl-f]');
     if (f && !f.__srv) { const k = f.getAttribute('data-pl-f'); let shown = 0; document.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c === f));
       document.querySelectorAll('.pl-card').forEach(c => { const ok = k === 'all' || (c.dataset.flags || '').split(' ').includes(k); c.hidden = !ok; if (ok) shown++; }); const em = document.getElementById('plEmpty'); if (em) em.hidden = shown > 0; return; }
+    const at = t.closest && t.closest('.avx-tab');
+    if (at && !at.__srv && window.__avV) { const r = at.closest('.avx'); r.querySelectorAll('.avx-tab').forEach(x => x.classList.toggle('on', x === at)); r.querySelectorAll('.avx-panel').forEach(x => x.classList.toggle('on', x.dataset.p === at.dataset.p)); return; }
+    const av = t.closest && t.closest('.avx-t');
+    if (av && !av.__srv && window.__avV) { avDetail(av); return; }
     const yf = t.closest && t.closest('[data-yg-f]');
     if (yf && !yf.__srv) { const k = yf.getAttribute('data-yg-f'); document.querySelectorAll('.yg-chip').forEach(c => c.classList.toggle('on', c === yf)); document.querySelectorAll('.yg-card').forEach(c => { c.hidden = !(k === 'all' || c.dataset.ygCat === k); }); return; }
     const yo = t.closest && t.closest('[data-yg-open]');
