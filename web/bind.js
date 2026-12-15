@@ -40,6 +40,7 @@
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
     'panel-yogas': { calc: 'view-yogas', mount: '.yg', file: 'pages/yogas.html', state: () => ({}), act: () => false },
+    'panel-shadbala': { calc: 'view-shadbala', mount: '.sb', file: 'pages/shadbala.html', state: () => ({}), act: () => false },
     'panel-panchanga': { calc: 'view-panchanga', mount: '.pn', file: 'pages/panchanga.html', state: () => ({ date: null, time: null, mode: 'birth' }),
       params: (ctx, st) => ({ date: st.date, time: st.time, place: ctx.place || '' }),
       shape: (v, st) => Object.assign({}, v, { atBirth: st.mode === 'birth', atNow: st.mode === 'now' }),
@@ -124,6 +125,8 @@
     if (yf && !yf.__srv) { const k = yf.getAttribute('data-yg-f'); document.querySelectorAll('.yg-chip').forEach(c => c.classList.toggle('on', c === yf)); document.querySelectorAll('.yg-card').forEach(c => { c.hidden = !(k === 'all' || c.dataset.ygCat === k); }); return; }
     const yo = t.closest && t.closest('[data-yg-open]');
     if (yo && !yo.__srv) { const card = yo.closest('.yg-card'), full = card.querySelector('.yg-full'), sum = card.querySelector('.yg-sum'), open = full.hidden; full.hidden = !open; sum.hidden = open; card.classList.toggle('open', open); return; }
+    const so = t.closest && t.closest('[data-sb-open]');
+    if (so && !so.__srv) { const row = so.closest('.sb-row'), body = row.querySelector('.sb-body'); body.hidden = !body.hidden; row.classList.toggle('open', !body.hidden); return; }
     const m = document.getElementById('planetDetailModal'), go = t.closest && t.closest('[data-pd-go]');
     if (go && m && m.classList.contains('show') && ctx) { e.preventDefault(); e.stopImmediatePropagation(); planetPopup(go.getAttribute('data-pd-go') === '1' ? m.dataset.next : m.dataset.prev); return; }
     if (m && (t.closest('#pdModalClose') || t === m)) m.classList.remove('show');

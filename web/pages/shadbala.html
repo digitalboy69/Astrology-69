@@ -1,0 +1,23 @@
+<div class="sb">
+  <div class="sb-hero">
+    <div class="sb-h strong" data-with="best"><small>Strongest</small><b data-t="name"></b><span data-t="pct"></span></div>
+    <div class="sb-h weak" data-with="worst"><small>Weakest</small><b data-t="name"></b><span data-t="pct"></span></div>
+    <div class="sb-h"><small>Above threshold</small><b data-t="above"></b><span>planets</span></div>
+  </div>
+  <div class="sb-intro">Planets ranked by total strength. The white tick on each bar marks the required minimum (100%). Tap a planet to see its six components.</div>
+  <div class="sb-list"><template data-each="rows"><div class="shadbala-card sb-row" data-cls="cls" data-var="--pc:color">
+    <button type="button" class="sb-head" data-sb-open><span class="sb-rank" data-t="rank"></span><span class="sb-glyph" data-style="background:color" data-t="glyph"></span>
+      <span class="sb-main"><span class="sb-top"><b data-t="name"></b><span class="sb-num" data-pre="num"><small data-t="req"></small></span></span>
+        <span class="sb-track"><i data-style="width:w%;background:bar"></i><u data-style="left:reqPos%"></u></span>
+        <span class="sb-sub"><span class="sb-badge" data-cls="badge" data-t="badgeText"></span><span data-t="of"></span></span></span>
+      <span class="sb-chev">▸</span></button>
+    <div class="sb-body" hidden><template data-each="comps"><div class="sb-comp"><span data-t="lab"></span><span class="sb-ctrack"><i data-style="width:w%;background:bg"></i></span><b data-t="val"></b></div></template>
+      <button type="button" class="sb-more planet-clickable" data-attr="data-planet-click:name" data-t="more"></button></div>
+  </div></template></div>
+  <details class="sb-note"><summary>Time lords at birth</summary>
+    <div class="shadbala-lords-row"><template data-each="lords"><div class="shadbala-lord-chip" data-pre="k"><b data-t="v"></b></div></template></div>
+  </details>
+  <details class="sb-note"><summary>How to read this</summary>
+    <p>Strength combines six classical measures: positional dignity, directional placement, timing of birth, motional speed, a natural baseline, and aspects received. 1 Rupa = 60 Virupas. Year-Lord and Month-Lord follow one documented convention since classical sources differ on where the solar year/month begins.</p>
+  </details>
+</div>
