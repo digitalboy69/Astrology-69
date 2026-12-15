@@ -41,6 +41,9 @@
 (function () {
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
+    'panel-bhavabala': { calc: 'view-bhavabala', mount: '.bb', file: 'pages/bhavabala.html', state: () => ({ mode: 'house' }),
+      shape: (v, st) => Object.assign({}, v, { list: st.mode === 'rank' ? v.rankOrder.map(i => v.rows[i]) : v.rows, isHouse: st.mode !== 'rank', isRank: st.mode === 'rank' }),
+      act: (a, s) => { if (a === 'bb-house') s.mode = 'house'; else if (a === 'bb-rank') s.mode = 'rank'; else return false; return true; } },
     'panel-ashtakavarga': { calc: 'view-ashtakavarga', mount: '.avx', file: 'pages/ashtakavarga.html', state: () => ({}), act: () => false, after: v => { window.__avV = v; } },
     'panel-yogas': { calc: 'view-yogas', mount: '.yg', file: 'pages/yogas.html', state: () => ({}), act: () => false },
     'panel-overview': { calc: 'view-overview', mount: '.ov', file: 'pages/overview.html', state: () => ({}), act: () => false,
@@ -149,6 +152,8 @@
     const f = t.closest && t.closest('[data-pl-f]');
     if (f && !f.__srv) { const k = f.getAttribute('data-pl-f'); let shown = 0; document.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c === f));
       document.querySelectorAll('.pl-card').forEach(c => { const ok = k === 'all' || (c.dataset.flags || '').split(' ').includes(k); c.hidden = !ok; if (ok) shown++; }); const em = document.getElementById('plEmpty'); if (em) em.hidden = shown > 0; return; }
+    const br = t.closest && t.closest('.bb-row');
+    if (br && !br.__srv && ctx) { e.preventDefault(); const d = document.getElementById('bb' + br.dataset.h); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
     const at = t.closest && t.closest('.avx-tab');
     if (at && !at.__srv && window.__avV) { const r = at.closest('.avx'); r.querySelectorAll('.avx-tab').forEach(x => x.classList.toggle('on', x === at)); r.querySelectorAll('.avx-panel').forEach(x => x.classList.toggle('on', x.dataset.p === at.dataset.p)); return; }
     const av = t.closest && t.closest('.avx-t');
