@@ -106,7 +106,7 @@
     const bundleKey = await slot([{ type: 'bundle' }], zone, ayn);
     const jobs = [];
     if (!(await recall(bundleKey))) for (let i = 0; i < SLICES; i++) jobs.push({ kind: 'slice', i });
-    for (const id of ['panel-vbday', 'panel-tithi']) jobs.push({ kind: 'open', id });
+    for (const id of ['panel-vbday', 'panel-tithi', 'panel-reading', 'panel-lagnas', 'panel-transits', 'panel-transit']) jobs.push({ kind: 'open', id });
     let failed = 0, sliceDone = 0, tries = 0;
     while (jobs.length && tries++ < 40) {
       if (!(await quiet(p))) return;
@@ -188,11 +188,12 @@
   let build = null;
   const buildId = () => build || (build = Promise.race([fetch(window.CONFIG.API_BASE + '/api/health').then(r => r.json()).then(j => (j.data || j).build || ''), new Promise(r => setTimeout(() => r(''), 2500))]).catch(() => ''));
   // two pages take long to work out, so the server draws them only when they are opened
+  const SERVER_PAGES = ['panel-vbday', 'panel-tithi', 'panel-reading', 'panel-transits', 'panel-transit', 'panel-lagnas'];   // the first screen leaves these out; each is fetched when opened (and quietly ahead of time)
   const opened = new Set(), switchTo = window.switchAppTab;
   window.switchAppTab = function (id) {
     const r = switchTo.apply(this, arguments);
     if (window.A69Pages && profile) A69Pages.open(id);
-    if ((id === 'panel-vbday' || id === 'panel-tithi') && profile && !busy && !opened.has(id)) ask({ type: 'open', id, path: [] }).then(out => { if (out) opened.add(id); });
+    if (SERVER_PAGES.includes(id) && profile && !busy && !opened.has(id)) ask({ type: 'open', id, path: [] }).then(out => { if (out) opened.add(id); });
     return r;
   };
   function fill(p) {
