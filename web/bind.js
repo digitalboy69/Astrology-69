@@ -16,7 +16,7 @@
     if (el.hasAttribute('data-with')) o = get(o, el.getAttribute('data-with')) || {};
     for (const [k, p] of pairs(el.getAttribute('data-style') || '')) el.style[k] = val(o, p);
     for (const [k, p] of pairs(el.getAttribute('data-var') || '')) el.style.setProperty(k, val(o, p));
-    for (const [k, p] of pairs(el.getAttribute('data-attr') || '')) el.setAttribute(k, val(o, p));
+    for (const [k, p] of pairs(el.getAttribute('data-attr') || '')) { const v = val(o, p); if (v !== '') el.setAttribute(k, v); }
     for (const [k, p] of pairs(el.getAttribute('data-clsif') || '')) if (get(o, p)) el.classList.add(k);
     if (el.hasAttribute('data-cls')) { const c = get(o, el.getAttribute('data-cls')); if (c) el.classList.add(...String(c).split(/\s+/).filter(Boolean)); }
     if (el.hasAttribute('data-off') && test(o, el.getAttribute('data-off'))) el.setAttribute('disabled', '');
@@ -40,6 +40,9 @@
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
     'panel-yogas': { calc: 'view-yogas', mount: '.yg', file: 'pages/yogas.html', state: () => ({}), act: () => false },
+    'panel-overview': { calc: 'view-overview', mount: '.ov', file: 'pages/overview.html', state: () => ({}), act: () => false,
+      params: (ctx) => ({ name: ctx.name || '', place: ctx.place || '' }),
+      after: () => paintOverviewChart() },
     'panel-shadbala': { calc: 'view-shadbala', mount: '.sb', file: 'pages/shadbala.html', state: () => ({}), act: () => false },
     'panel-panchanga': { calc: 'view-panchanga', mount: '.pn', file: 'pages/panchanga.html', state: () => ({ date: null, time: null, mode: 'birth' }),
       params: (ctx, st) => ({ date: st.date, time: st.time, place: ctx.place || '' }),
@@ -101,6 +104,17 @@
     const el = e.target, box = el.closest && el.closest('.app-panel'), P = box && PAGES[box.id]; if (!P || !ctx || !el.getAttribute('data-act')) return;
     clearTimeout(timer); timer = setTimeout(() => { if (P.act(el.getAttribute('data-act'), ctx.state[box.id], ctx.last[box.id], el, ctx)) show(box.id); }, 300);
   });
+  // The Overview chart picture is drawn here from the chart JSON (web/draw.js); North / South Indian is a display choice.
+  let ovStyle = 'n';
+  function paintOverviewChart() {
+    const D = window.A69Draw, box = document.getElementById('ovChartSvg'); if (!box) return;
+    const go = () => { box.innerHTML = D.svg('D1', ovStyle) || '<div class="ov-empty">Chart could not be drawn.</div>'; };
+    if (D && D.data) go(); else if (D) D.pending = go;
+  }
+  document.addEventListener('click', e => {
+    const s = e.target.closest && e.target.closest('[data-ov-style]'); if (!s || s.__srv) return;
+    ovStyle = s.getAttribute('data-ov-style') === 'south' ? 's' : 'n'; document.querySelectorAll('[data-ov-style]').forEach(x => x.classList.toggle('on', x === s)); paintOverviewChart();
+  });
   // The planet popup (one shared window, opened from any page): the API sends its contents as JSON, the page's own HTML frame stays.
   let mtpl = null;
   async function planetPopup(name) {
@@ -133,8 +147,8 @@
   }, true);
   window.A69Pages = {
     ids: Object.keys(PAGES),
-    reset(birth, place) { ctx = birth ? { birth, place, state: {}, cache: new Map(), last: {} } : null; },
+    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; },
     open(id) { if (PAGES[id]) show(id); },
-    refresh(id) { if (PAGES[id] && ctx && ctx.last[id]) { const v = ctx.last[id]; show(id); } },
+    refresh(id) { const box = document.getElementById(id); if (PAGES[id] && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };
 })();

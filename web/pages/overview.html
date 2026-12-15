@@ -1,0 +1,23 @@
+<div class="ov">
+  <div class="ov-hero"><div class="ov-av" data-t="initial"></div><div class="ov-id"><h3 data-t="name"></h3><div class="ov-chips"><template data-each="chips"><span data-t="."></span></template></div></div></div>
+  <div class="ov-big3"><template data-each="big3"><div class="ov-big"><small data-t="label"></small><div class="ov-sym" data-t="symbol"></div><b data-attr="data-planet-click:click" data-clsif="planet-clickable:click" data-t="name"></b><span data-t="sk"></span><em data-t="deg"></em></div></template></div>
+  <div class="ov-sec"><h5>Birth chart (D1)</h5>
+    <div class="ov-chartgrid">
+      <div class="ov-chartcard"><div class="ov-toggle"><button type="button" class="on" data-ov-style="north">North Indian</button><button type="button" data-ov-style="south">South Indian</button></div><div id="ovChartSvg" class="ov-svg"></div></div>
+      <div class="ov-plist"><div class="ov-plist-h"><span style="width:30px"></span><span>Planet</span><span>Sign</span><span>House</span></div><template data-each="rows"><div class="ov-prow" data-attr="data-planet-click:click" data-var="--pc:color">
+        <span class="ov-pdot" data-style="background:color" data-t="glyph"></span>
+        <span class="ov-pname"><b data-pre="nameSp"><em data-if="retro">℞</em></b><small data-t="nak"></small></span>
+        <span class="ov-psign" data-pre="sign"><small data-t="deg"></small></span>
+        <span class="ov-phouse" data-attr="data-k:k"><b data-t="house"></b><small data-if="dig" data-with="dig" data-attr="data-dig:k" data-t="text"></small></span>
+        <i class="ov-pbar" data-var="--s:s"></i></div></template></div>
+    </div></div>
+  <div class="ov-sec"><h5>Moon's nakshatra</h5><div class="ov-nak" data-with="nak"><div class="ov-nak-main"><span class="ov-sym sm">☽</span><div><b data-t="name"></b><small data-t="pada"></small></div></div>
+    <div class="ov-nak-grid"><template data-each="facts"><div><small data-t="k"></small><b data-t="v"></b></div></template></div></div></div>
+  <div class="ov-sec"><h5>Element balance <span data-t="dom"></span></h5><div class="ov-elbar"><template data-each="elBar"><i data-style="width:w%;background:color" data-attr="title:title"></i></template></div>
+    <div class="ov-ellegend"><template data-each="elLeg"><span data-pre="text"><i data-style="background:color"></i></span></template></div></div>
+  <div class="ov-sec"><h5>Chara Karakas <span>Jaimini soul significators · ranked by degree</span></h5><div class="ck"><template data-each="karakas"><div class="karaka-card ck-card" data-cls="cls" data-var="--pc:color;--i:i;--s:s">
+    <span class="ck-rank" data-t="rank"></span><span class="ck-orb" data-t="glyph"></span>
+    <span class="ck-id"><small class="ck-role" data-t="role"></small><b class="karaka-card-planet-name planet-clickable" data-attr="data-planet-click:planet" data-t="planet"></b><span class="ck-sign" data-t="sign"></span></span>
+    <span class="ck-deg"><b data-t="deg"></b><small>of 30°</small></span><span class="ck-bar"><i></i></span><span class="ck-desc" data-t="desc"></span></div></template></div></div>
+  <details class="ov-tech"><summary>Calculation details</summary><div class="ov-techgrid"><template data-each="tech"><div><small data-t="k"></small><b data-t="v"></b></div></template></div></details>
+</div>

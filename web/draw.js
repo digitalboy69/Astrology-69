@@ -98,6 +98,6 @@ function buildSouthIndianSvg(v,asp){
   return chUniq(s);}
 
 window.A69Draw = { data: null,
-  set(chart) { this.data = chart && chart.vargas ? chart : null; window.__vgC = this.data; },
+  set(chart) { this.data = chart && chart.vargas ? chart : null; window.__vgC = this.data; if (this.data && this.pending) { const f = this.pending; this.pending = null; f(); } },
   svg(key, style) { const c = this.data, v = c && c.vargas[key]; if (!v) return ''; const f = style === 's' ? buildSouthIndianSvg : style === 'w' ? buildWesternWheelSvg : buildNorthIndianSvg; return f(v, null); } };
 })();
