@@ -69,7 +69,7 @@
     'panel-bhava': { calc: 'view-bhava', mount: '.bh', file: 'pages/bhava.html', state: () => ({}), act: () => false },
     'panel-avakahada': { calc: 'avakahada', mount: '.avk', file: 'pages/avakahada.html', state: () => ({}), act: () => false },
     'panel-dasha': {
-      url: '/api/view/dasha', mount: '.dx', keep: ':scope > .dtf', file: 'pages/dasha.html', state: () => ({ path: null, at: null, chk: null }),
+      own: true, url: '/api/view/dasha', mount: '.dx', file: 'pages/dasha.html', state: () => ({ path: null, at: null, chk: null }),
       // what each button does to the request (the server works out the new page)
       act: (a, s, v, el, ctx) => {
         const i = +el.getAttribute('data-i'), w = (v && v.where) || {};
@@ -87,7 +87,7 @@
         else return false;
         return true;
       },
-      after: (v, st, ctx, local) => { const d = document.getElementById('dxDate'), t = document.getElementById('dxTime'); if (d && v.check) { const [ds, ts] = local(v.check.at, ctx.birth.tz); d.value = ds; t.value = ts; } },
+      after: (v, st, ctx, local) => { dtf.view ? dtfPaint() : dtfGo(); const d = document.getElementById('dxDate'), t = document.getElementById('dxTime'); if (d && v.check) { const [ds, ts] = local(v.check.at, ctx.birth.tz); d.value = ds; t.value = ts; } },
     },
   };
   const tpls = new Map(), seen = new Map();
@@ -109,10 +109,15 @@
   async function show(id) {
     const P = PAGES[id], box = document.getElementById(id); if (!P || !box || !ctx) return;
     const st = ctx.state[id] || (ctx.state[id] = P.state());
-    let v; try { v = await viewData(id); } catch (e) { return; }   // locked or offline: the server-drawn block stays
+    // pages the server no longer draws show their own loading / locked / offline note
+    const note = text => { if (!P.own || box.querySelector(P.mount)) return; let n = box.querySelector(':scope > .a69-note'); if (!n) { n = document.createElement('div'); n.className = 'section-card a69-note'; n.style.textAlign = 'center'; box.append(n); } n.textContent = text; };
+    note('Loading…');
+    let v; try { v = await viewData(id); } catch (e) { note(e && (e.locked || e.status === 402 || e.status === 403) ? '🔒 This part is in Premium.' : 'Could not load this page. Check your internet and open it again.'); return; }
+    if (!v || v.locked) { note('🔒 This part is in Premium.'); return; }
     ctx.last[id] = v; if (st.path === null && v.nav) st.path = v.nav.path;   // the server picks the first view
     if (!tpls.has(id)) tpls.set(id, await (await fetch('../../web/' + P.file)).text());
-    window.A69Bind.fill(box, tpls.get(id), P.shape ? P.shape(v, st) : v, box.querySelector(P.mount), P.keep);   // only this page's main block; other blocks of the panel are still the server's
+    window.A69Bind.fill(box, tpls.get(id), P.shape ? P.shape(v, st) : v, box.querySelector(P.mount), P.keep);
+    const n = box.querySelector(':scope > .a69-note'); if (n) n.remove();   // only this page's main block; other blocks of the panel are still the server's
     if (P.after) P.after(v, st, ctx, local);
   }
   document.addEventListener('click', e => {
@@ -203,7 +208,11 @@
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(t => document.addEventListener(t, () => { window.__lastTap = Date.now(); }, { capture: true, passive: true }));
   // Dasha Time Finder (the block under the Dasha page): six cards, one planet per level. The choices are kept here, the API answers each tap with the whole block's values.
-  const dtf = { sel: [null, null, null, null, null, null], occ: [0, 0, 0, 0, 0, 0], depth: 0, busy: false };
+  const dtf = { sel: [null, null, null, null, null, null], occ: [0, 0, 0, 0, 0, 0], depth: 0, busy: false, view: null };
+  async function dtfPaint() {
+    if (!tpls.has('dtf')) tpls.set('dtf', await (await fetch('../../web/pages/dtf.html')).text());
+    const root = document.getElementById('dtfRoot'); if (root && dtf.view) root.replaceChildren(...window.A69Bind.render(tpls.get('dtf'), dtf.view));
+  }
   let dtfQ = Promise.resolve();
   const dtfGo = useNow => (dtfQ = dtfQ.then(() => dtfRun(useNow)));   // taps are answered one after the other, none is lost
   async function dtfRun(useNow) {
@@ -211,9 +220,8 @@
     try {
       const r = await window.API.call('/api/view/dtf', { birth: ctx.birth, sel: dtf.sel, occ: dtf.occ, useNow: !!useNow }, { ms: 15000 }), v = r.view;
       dtf.sel = v.sel; dtf.occ = v.occ; dtf.depth = v.depth;
-      if (!tpls.has('dtf')) tpls.set('dtf', await (await fetch('../../web/pages/dtf.html')).text());
-      root.replaceChildren(...window.A69Bind.render(tpls.get('dtf'), v));
-    } catch (e) { /* locked or offline: the block stays as it was */ }
+      dtf.view = v; await dtfPaint();
+    } catch (e) { if (!dtf.view) root.textContent = e && e.locked ? '🔒 This part is in Premium.' : 'Could not load the Time Finder. Check your internet and open this page again.'; }
   }
   document.addEventListener('click', e => {
     const t = e.target; if (!ctx || !t.closest || !t.closest('#dtfRoot')) return;
@@ -228,7 +236,7 @@
   });
   window.A69Pages = {
     ids: Object.keys(PAGES),
-    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; dtf.sel = [null, null, null, null, null, null]; dtf.occ = [0, 0, 0, 0, 0, 0]; dtf.depth = 0; if (ctx) preload(ctx); },
+    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; dtf.sel = [null, null, null, null, null, null]; dtf.occ = [0, 0, 0, 0, 0, 0]; dtf.depth = 0; dtf.view = null; if (ctx) preload(ctx); },
     open(id) { if (PAGES[id] && !PAGES[id].manual) show(id); },
     refresh(id) { const box = document.getElementById(id); if (PAGES[id] && !PAGES[id].manual && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };
