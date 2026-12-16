@@ -1,0 +1,34 @@
+<div class="tt-panel-card">
+    <details class="rs-how"><summary><span class="vxi vxi-bulb" role="img"><i class="vxe">💡</i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path class="f" d="M12 3.5a5.5 5.5 0 0 0-3.2 10c.6.5 1.2 1.2 1.2 2v.5h4v-.5c0-.8.6-1.5 1.2-2A5.5 5.5 0 0 0 12 3.5Z"></path><path d="M9.5 19h5M10.5 21h3"></path></svg></span> What this does</summary><p class="tt-intro">
+      Anchored to the <strong>birth time</strong> from the loaded profile — not live "now". First
+      finds exactly when the birth's D1 Ascendant sign started and ended (e.g. Leo rising from
+      1:00 to 3:00). Pick a divisional chart and it maps out <strong>every single division</strong>
+      inside that entire window in order — for D9, all 9 slices from D1-start to D1-end, each with
+      its own start time, end time, and resulting sign — and marks exactly which slice the birth
+      moment itself falls into.
+    </p></details>
+    <div id="vtBirthInfo"><div class="vt-birth-card" data-with="birth">
+          <div class="tt-stat-card"><div class="tt-label">Birth Ascendant</div><div class="tt-value" data-t="sign"></div></div>
+          <div class="tt-stat-card"><div class="tt-label">D1 Window Started</div><div class="tt-value" data-t="start"></div><div class="tt-sub" data-t="startDate"></div></div>
+          <div class="tt-stat-card"><div class="tt-label">D1 Window Ended</div><div class="tt-value" data-t="end"></div><div class="tt-sub" data-t="endDate"></div></div>
+          <div class="tt-stat-card"><div class="tt-label">Total Width</div><div class="tt-value" data-t="width"></div></div>
+        </div></div>
+    <div class="tt-controls" style="margin-top:20px;">
+      <div class="tt-field">
+        <label for="vtVarga">Divisional Chart</label>
+        <select id="vtVarga"><template data-each="options"><option data-attr="value:k;selected:sel" data-t="label"></option></template></select>
+      </div>
+      <div class="tt-field"></div>
+      <button type="button" class="btn btn-primary tt-check-btn" id="vtMapBtn">🗺️ Map Out Timeline</button>
+    </div>
+    <div id="vtResults"><div data-if="result"><div data-with="result">
+    <div class="sandhi-meta">
+      <span data-t="meta"></span><strong data-t="each"></strong> wide
+    </div>
+    <div class="sandhi-table-wrap">
+      <table class="sandhi-table">
+        <thead><tr><th>Division</th><th>Start</th><th>End</th><th>Sign</th><th></th></tr></thead>
+        <tbody><template data-each="rows"><tr data-cls="cls"><td data-t="div"></td><td data-t="start"></td><td data-t="end"></td><td data-t="sign"></td><td class="vt-birth-flag" data-t="flag"></td></tr></template></tbody>
+      </table>
+    </div></div></div></div>
+  </div>

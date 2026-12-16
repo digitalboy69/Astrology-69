@@ -42,6 +42,10 @@
   // A page is { mount, file, + either url (a view route that takes the page's own state) or calc (one of the API's single calculations, whose JSON is used as it comes) }
   const PAGES = {
     'panel-sandhi': { calc: 'view-sandhi', mount: '#sandhiResults', file: 'pages/sandhi.html', manual: true, live: true, state: () => ({}), act: () => false },
+    'panel-vargatimeline': { calc: 'view-vargatimeline', mount: '.tt-panel-card', file: 'pages/vargatimeline.html', state: () => ({ sel: 'D9', varga: '' }),
+      params: (c, st) => st.varga ? { varga: st.varga } : {},
+      shape: (v, st) => Object.assign({}, v, { options: v.options.map(o => Object.assign({}, o, { sel: o.k === st.sel ? 'selected' : '' })) }),
+      act: () => false },   // the Varga Timeline block sits inside another panel, so its button has its own handler below
     'panel-bhavabala': { calc: 'view-bhavabala', mount: '.bb', file: 'pages/bhavabala.html', state: () => ({ mode: 'house' }),
       shape: (v, st) => Object.assign({}, v, { list: st.mode === 'rank' ? v.rankOrder.map(i => v.rows[i]) : v.rows, isHouse: st.mode !== 'rank', isRank: st.mode === 'rank' }),
       act: (a, s) => { if (a === 'bb-house') s.mode = 'house'; else if (a === 'bb-rank') s.mode = 'rank'; else return false; return true; } },
@@ -163,6 +167,7 @@
     const f = t.closest && t.closest('[data-pl-f]');
     if (f && !f.__srv) { const k = f.getAttribute('data-pl-f'); let shown = 0; document.querySelectorAll('.pl-chip').forEach(c => c.classList.toggle('on', c === f));
       document.querySelectorAll('.pl-card').forEach(c => { const ok = k === 'all' || (c.dataset.flags || '').split(' ').includes(k); c.hidden = !ok; if (ok) shown++; }); const em = document.getElementById('plEmpty'); if (em) em.hidden = shown > 0; return; }
+    if (ctx && t.closest && t.closest('#vtMapBtn')) { const sel = document.getElementById('vtVarga'), st = ctx.state['panel-vargatimeline'] || (ctx.state['panel-vargatimeline'] = PAGES['panel-vargatimeline'].state()); if (sel) { st.sel = sel.value; st.varga = sel.value; } e.preventDefault(); show('panel-vargatimeline'); return; }
     if (ctx && t.closest && t.closest('#sandhiCalcBtn')) { e.preventDefault(); show('panel-sandhi'); return; }
     const br = t.closest && t.closest('.bb-row');
     if (br && !br.__srv && ctx) { e.preventDefault(); const d = document.getElementById('bb' + br.dataset.h); if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'center' }); } return; }
