@@ -90,12 +90,22 @@
   let ctx = null;   // { birth, tz, ... } of the open chart
   const pad = n => String(n).padStart(2, '0');
   const local = (iso, tz) => { const d = new Date(Date.parse(iso) + tz * 3600000); return [`${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`, `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`]; };
+  // One page's data: from memory, else from the phone's cache (fresh for a day), else from the API. Used by show() and by the quiet pre-loader.
+  const VCACHE = 'a69-views', hashOf = k => { let h = 5381; for (let i = 0; i < k.length; i++) h = (h * 33 ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + k.length; };
+  const vreq = k => new Request('https://a69.local/v/' + hashOf(k));
+  async function viewData(id, quiet) {
+    const P = PAGES[id], st = ctx.state[id] || (ctx.state[id] = P.state());
+    const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + (P.live ? Date.now() : new Date().toDateString());
+    let v = ctx.cache.get(key); if (v) return v;
+    if (!P.live && window.caches) { try { const c = await (await caches.open(VCACHE)).match(vreq(key)); if (c) { const j = await c.json(); if (j.k === key && Date.now() - j.t < 216e5) { ctx.cache.set(key, j.v); return j.v; } } } catch (e) {} }
+    const r = await window.API.call(P.calc ? '/api/calc/' + P.calc : P.url, body, { ms: quiet ? 30000 : 15000 }); v = P.calc ? r.data : r.view; ctx.cache.set(key, v);
+    if (!P.live && window.caches) { try { (await caches.open(VCACHE)).put(vreq(key), new Response(JSON.stringify({ k: key, t: Date.now(), v }))); } catch (e) {} }
+    return v;
+  }
   async function show(id) {
     const P = PAGES[id], box = document.getElementById(id); if (!P || !box || !ctx) return;
     const st = ctx.state[id] || (ctx.state[id] = P.state());
-    const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + (P.live ? Date.now() : new Date().toDateString());
-    let v = ctx.cache.get(key);
-    if (!v) { try { const r = await window.API.call(P.calc ? '/api/calc/' + P.calc : P.url, body, { ms: 15000 }); v = P.calc ? r.data : r.view; } catch (e) { return; } ctx.cache.set(key, v); }   // locked or offline: the server-drawn block stays
+    let v; try { v = await viewData(id); } catch (e) { return; }   // locked or offline: the server-drawn block stays
     ctx.last[id] = v; if (st.path === null && v.nav) st.path = v.nav.path;   // the server picks the first view
     if (!tpls.has(id)) tpls.set(id, await (await fetch('../../web/' + P.file)).text());
     window.A69Bind.fill(box, tpls.get(id), P.shape ? P.shape(v, st) : v, box.querySelector(P.mount), P.keep);   // only this page's main block; other blocks of the panel are still the server's
@@ -174,9 +184,22 @@
   const hms = ms => { let s = Math.max(0, Math.round(ms / 1000)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60); s %= 60;
     return d > 0 ? d + 'd ' + h + 'h ' + pad(m) + 'm' : h > 0 ? h + 'h ' + pad(m) + 'm ' + pad(s) + 's' : m > 0 ? m + 'm ' + pad(s) + 's' : s + 's'; };
   setInterval(() => { if (document.hidden) return; document.querySelectorAll('[data-until]').forEach(c => { if (!c.offsetParent) return; const r = +c.getAttribute('data-until') - Date.now(); c.textContent = r <= 0 ? 'now →' : hms(r); }); }, 1000);
+  // Quiet pre-loading: a few seconds after a chart is cast, one page at a time while the phone is idle, the most used pages' data and templates
+  // are fetched and kept (memory + phone cache), so opening those tabs needs no wait. A tap on anything else always goes first (requests are sequential).
+  const FIRST = ['panel-overview', 'panel-planets', 'panel-dasha', 'panel-panchanga', 'panel-ashtakavarga', 'panel-shadbala', 'panel-yogas', 'panel-bhava', 'panel-bhavabala', 'panel-avakahada'];
+  async function preload(mine) {
+    await new Promise(r => setTimeout(r, 3500));
+    for (const id of FIRST) {
+      if (ctx !== mine) return;                                             // another chart was cast meanwhile
+      const P = PAGES[id]; if (!P || P.manual || P.live) continue;
+      while (document.hidden || Date.now() - (window.__lastTap || 0) < 1500) { await new Promise(r => setTimeout(r, 1000)); if (ctx !== mine) return; }
+      try { await viewData(id, true); if (!tpls.has(id)) tpls.set(id, await (await fetch('../../web/' + P.file)).text()); } catch (e) { /* locked or offline: nothing to keep */ }
+    }
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(t => document.addEventListener(t, () => { window.__lastTap = Date.now(); }, { capture: true, passive: true }));
   window.A69Pages = {
     ids: Object.keys(PAGES),
-    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; },
+    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; if (ctx) preload(ctx); },
     open(id) { if (PAGES[id] && !PAGES[id].manual) show(id); },
     refresh(id) { const box = document.getElementById(id); if (PAGES[id] && !PAGES[id].manual && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };
