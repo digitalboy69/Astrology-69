@@ -1,0 +1,75 @@
+name: Backup to Telegram
+
+# Zips the whole repo (all files, without the .git folder) as back-up.zip
+# and sends it to the owner's Telegram bot.
+# Runs on every push to main, and by hand (Actions tab -> Run workflow).
+# Needs these repository secrets (Settings -> Secrets and variables -> Actions):
+#   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+# Telegram bots accept files up to 50 MB: a bigger zip is cut into 45 MB parts
+# (join them with: cat *.part-* > back-up.zip).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: telegram-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create back-up.zip
+        run: |
+          zip -r -q back-up.zip . -x '.git/*' 'back-up.zip'
+          ls -l back-up.zip
+
+      - name: Send to Telegram
+        env:
+          BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -z "$BOT_TOKEN" ] || [ -z "$CHAT_ID" ]; then
+            echo "Secrets TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID are missing"; exit 1
+          fi
+          NAME="$(echo "$REPO" | tr '/' '_')"
+          CAPTION="Backup: $REPO @ ${SHA::7} ($(date -u +'%Y-%m-%d %H:%M UTC'))"
+          LIMIT=$((48 * 1024 * 1024))
+          SIZE=$(stat -c %s back-up.zip)
+          echo "back-up.zip is $SIZE bytes"
+
+          send() {  # $1 = file, $2 = name shown in Telegram, $3 = caption
+            code=$(curl -s -o resp.json -w '%{http_code}' \
+              -F "chat_id=$CHAT_ID" \
+              -F "caption=$3" \
+              -F "document=@$1;filename=$2" \
+              "https://api.telegram.org/bot${BOT_TOKEN}/sendDocument" || true)
+            ok=$(python3 -c "import json;print(json.load(open('resp.json')).get('ok'))" 2>/dev/null || echo "?")
+            echo "$2 -> HTTP $code, ok=$ok"
+            if [ "$code" != "200" ] || [ "$ok" != "True" ]; then
+              python3 -c "import json;print('Telegram says:', json.load(open('resp.json')).get('description'))" 2>/dev/null || true
+              exit 1
+            fi
+          }
+
+          if [ "$SIZE" -le "$LIMIT" ]; then
+            send back-up.zip "${NAME}-back-up.zip" "$CAPTION"
+          else
+            split -b 45M -d back-up.zip part-
+            total=$(ls part-* | wc -l); n=0
+            for f in part-*; do
+              n=$((n+1))
+              send "$f" "${NAME}-back-up.zip.$f" "$CAPTION (part $n/$total)"
+            done
+          fi
