@@ -197,9 +197,33 @@
     }
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(t => document.addEventListener(t, () => { window.__lastTap = Date.now(); }, { capture: true, passive: true }));
+  // Dasha Time Finder (the block under the Dasha page): six cards, one planet per level. The choices are kept here, the API answers each tap with the whole block's values.
+  const dtf = { sel: [null, null, null, null, null, null], occ: [0, 0, 0, 0, 0, 0], depth: 0, busy: false };
+  let dtfQ = Promise.resolve();
+  const dtfGo = useNow => (dtfQ = dtfQ.then(() => dtfRun(useNow)));   // taps are answered one after the other, none is lost
+  async function dtfRun(useNow) {
+    const root = document.getElementById('dtfRoot'); if (!root || !ctx) return;
+    try {
+      const r = await window.API.call('/api/view/dtf', { birth: ctx.birth, sel: dtf.sel, occ: dtf.occ, useNow: !!useNow }, { ms: 15000 }), v = r.view;
+      dtf.sel = v.sel; dtf.occ = v.occ; dtf.depth = v.depth;
+      if (!tpls.has('dtf')) tpls.set('dtf', await (await fetch('../../web/pages/dtf.html')).text());
+      root.replaceChildren(...window.A69Bind.render(tpls.get('dtf'), v));
+    } catch (e) { /* locked or offline: the block stays as it was */ }
+  }
+  document.addEventListener('click', e => {
+    const t = e.target; if (!ctx || !t.closest || !t.closest('#dtfRoot')) return;
+    const pick = t.closest('[data-dtf-pick]'), occ = t.closest('[data-dtf-occ]');
+    const clearFrom = i => { for (let j = i; j < 6; j++) { dtf.sel[j] = null; dtf.occ[j] = 0; } };
+    if (pick) { const [a, lord] = pick.dataset.dtfPick.split(':'), i = +a;
+      if (dtf.sel[i] === lord && dtf.depth > i) clearFrom(i); else { dtf.sel[i] = lord; dtf.occ[i] = 0; clearFrom(i + 1); }
+      dtfGo().then(() => { const nx = document.getElementById('dtfCard' + (i + 1)); if (nx && dtf.sel[i]) nx.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }); return; }
+    if (occ) { const [a, b] = occ.dataset.dtfOcc.split(':'), i = +a; dtf.occ[i] = +b; clearFrom(i + 1); dtfGo(); return; }
+    if (t.closest('[data-dtf-clear]')) { clearFrom(0); dtfGo(); return; }
+    if (t.closest('[data-dtf-now]')) dtfGo(true);
+  });
   window.A69Pages = {
     ids: Object.keys(PAGES),
-    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; if (ctx) preload(ctx); },
+    reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; dtf.sel = [null, null, null, null, null, null]; dtf.occ = [0, 0, 0, 0, 0, 0]; dtf.depth = 0; if (ctx) preload(ctx); },
     open(id) { if (PAGES[id] && !PAGES[id].manual) show(id); },
     refresh(id) { const box = document.getElementById(id); if (PAGES[id] && !PAGES[id].manual && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };

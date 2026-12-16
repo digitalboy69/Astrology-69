@@ -1,0 +1,18 @@
+<div class="dtf-top"><button type="button" class="dtf-btn gold" data-dtf-now>📍 Use my current dasha</button><button type="button" class="dtf-btn" data-dtf-clear>✕ Clear</button></div>
+<div class="dtf-sum empty" data-if="sum.kind=msg" data-t="sum.text"></div>
+<div class="dtf-sum empty" data-if="sum.kind=empty">Choose a planet in the <b>Mahadasha</b> card below. Every choice unlocks the next level, and the card shows the exact start and end.</div>
+<div class="dtf-sum" data-if="sum.kind=full" data-with="sum" data-var="--pc:color">
+  <div class="dtf-sum-top"><small data-t="name"></small><span class="dtf-st" data-cls="st" data-t="stTxt"></span></div>
+  <div class="dtf-path"><template data-each="path"><i data-if="sep">›</i><span class="dtf-pp" data-var="--pc:c" data-t="txt"></span></template></div>
+  <div class="dtf-times"><div><span>Starts</span><b data-t="starts"></b></div><div><span>Ends</span><b data-t="ends"></b></div><div><span>Length</span><b data-t="len"></b></div></div>
+  <div class="dtf-tz" data-t="tz"></div>
+  <div class="dx-bar" data-if="bar"><i data-style="width:bar.w%;background:bar.c"></i></div><div class="dtf-left" data-if="bar" data-t="bar.text"></div>
+</div>
+<template data-each="cards"><div class="dtf-card" data-cls="cls" data-attr="id:id" data-var="--pc:color">
+  <div class="dtf-ch"><span class="dtf-n" data-t="n"></span><div><b data-t="name"></b><small data-t="hint"></small></div><span class="dtf-sel" data-if="selTxt" data-t="selTxt"></span></div>
+  <div class="dtf-lock" data-if="locked" data-t="lock"></div>
+  <div class="dtf-chips" data-if="!locked"><template data-each="chips"><button type="button" class="dtf-chip" data-clsif="on:on" data-off="dis" data-var="--pc:color" data-attr="data-dtf-pick:pick;aria-pressed:pressed;title:title"><span class="dtf-g" data-t="glyph"></span><b data-t="lord"></b><small data-t="small"></small></button></template></div>
+  <div class="dtf-occ" data-if="occ" data-with="occ"><span data-t="text"></span><template data-each="opts"><button type="button" data-clsif="on:on" data-attr="data-dtf-occ:key" data-t="text"></button></template></div>
+  <div class="dtf-rev" data-if="rev" data-with="rev" data-var="--pc:color"><div><span>Starts</span><b data-t="starts"></b><small data-t="startsUT"></small></div><div><span>Ends</span><b data-t="ends"></b><small data-t="endsUT"></small></div><div class="dtf-len" data-t="len"></div></div>
+  <div class="dtf-note" data-if="note" data-t="note"></div>
+</div></template>
