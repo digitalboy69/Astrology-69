@@ -46,6 +46,9 @@
       params: (c, st) => st.varga ? { varga: st.varga } : {},
       shape: (v, st) => Object.assign({}, v, { options: v.options.map(o => Object.assign({}, o, { sel: o.k === st.sel ? 'selected' : '' })) }),
       act: () => false },   // the Varga Timeline block sits inside another panel, so its button has its own handler below
+    'panel-vimshopaka': { calc: 'view-vimshopaka', own: true, mount: '.vim', file: 'pages/vimshopaka.html', state: () => ({ set: 'Shadvarga', open: '' }),
+      shape: (v, st) => { const s = v.sets.find(x => x.key === st.set) || v.sets[0]; return { label: s.label, tabs: v.sets.map(x => ({ key: x.key, on: x === s })), planets: s.planets.map(p => Object.assign({}, p, { open: p.name === st.open, tbl: p.name === st.open ? [{ rows: p.rows }] : [] })) }; },
+      act: (a, s, v, el) => { if (a === 'vim-set') s.set = el.getAttribute('data-s'); else if (a === 'vim-open') s.open = s.open === el.getAttribute('data-p') ? '' : el.getAttribute('data-p'); else return false; return true; } },
     'panel-bhavabala': { calc: 'view-bhavabala', mount: '.bb', file: 'pages/bhavabala.html', state: () => ({ mode: 'house' }),
       shape: (v, st) => Object.assign({}, v, { list: st.mode === 'rank' ? v.rankOrder.map(i => v.rows[i]) : v.rows, isHouse: st.mode !== 'rank', isRank: st.mode === 'rank' }),
       act: (a, s) => { if (a === 'bb-house') s.mode = 'house'; else if (a === 'bb-rank') s.mode = 'rank'; else return false; return true; } },
@@ -237,7 +240,7 @@
   window.A69Pages = {
     ids: Object.keys(PAGES),
     reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; dtf.sel = [null, null, null, null, null, null]; dtf.occ = [0, 0, 0, 0, 0, 0]; dtf.depth = 0; dtf.view = null; if (ctx) preload(ctx); },
-    open(id) { if (PAGES[id] && !PAGES[id].manual) show(id); },
+    open(id) { const P = PAGES[id], r = document.getElementById('results'); if (P && P.own && ctx && r && !document.getElementById(id)) { const d = document.createElement('div'); d.className = 'app-panel active'; d.id = id; r.append(d); } if (P && !P.manual) show(id); },
     refresh(id) { const box = document.getElementById(id); if (PAGES[id] && !PAGES[id].manual && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };
 })();
