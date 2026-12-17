@@ -1,0 +1,19 @@
+<div class="section-heading"><h3>Gochara — Live Transit Comparison</h3><div class="rule"></div></div>
+  <div class="transit-live-card" id="transitLiveCard">
+    <div class="transit-live-intro">
+      Compare real-time planetary positions against this natal chart. Enter where you are right now (it doesn't need to match the birth place) to see which natal house each transiting planet currently occupies.
+    </div>
+    <form id="transitLocationForm" class="transit-location-form">
+      <div class="field location-wrap" style="flex:1;">
+        <label for="transitPlaceInput">Current Location</label>
+        <input type="text" id="transitPlaceInput" placeholder="Start typing a city…" autocomplete="off">
+        <div class="location-results" id="transitLocationResults"></div>
+      </div>
+      <div class="field" style="max-width:200px;">
+        <label for="transitTzInput">Timezone (UTC)</label>
+        <select id="transitTzInput"></select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="align-self:flex-end;">Check Live Transits</button>
+    </form>
+    <div id="transitLiveResults" aria-live="polite"></div>
+</div>

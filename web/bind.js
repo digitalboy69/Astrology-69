@@ -129,6 +129,35 @@
     o += `<circle cx="180" cy="180" r="42" class="sdc-core"/><text x="180" y="176" text-anchor="middle" class="sdc-cy">Year</text><text x="180" y="198" text-anchor="middle" class="sdc-cn">${D.year}</text></svg>`;
     return o;
   }
+  // Live Sky: the form lives on the website; the API only sends the result rows
+  async function openTransit() {
+    const box = document.getElementById('panel-transit'); if (!box || box.querySelector('#transitLiveCard')) return;
+    if (!tpls.has('transit')) tpls.set('transit', await (await fetch('../../web/pages/transit.html')).text());
+    if (box.querySelector('#transitLiveCard')) return;
+    box.innerHTML = tpls.get('transit');
+    const $ = s => box.querySelector(s), inp = $('#transitPlaceInput'), list = $('#transitLocationResults'), tz = $('#transitTzInput'), out = $('#transitLiveResults');
+    TZ_OPTIONS.forEach(v => tz.add(new Option(fmtTz(v), v))); setTzSelect(tz, -new Date().getTimezoneOffset() / 60);
+    let at = null, wait;
+    const pick = r => { inp.value = r.display_name; at = { lat: +r.lat, lon: +r.lon }; list.classList.remove('open'); setTzSelect(tz, estimateTz(at.lat, at.lon, r)); };
+    try { window.parent.LocPicker.attach(document, inp, pick, { title: 'Where are you now?', get: () => at }); } catch (e) {}
+    inp.addEventListener('input', () => { at = null; clearTimeout(wait); const q = inp.value.trim(); if (q.length < 3) return list.classList.remove('open');
+      wait = setTimeout(async () => { try { const d = await (await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=6&q=' + encodeURIComponent(q), { headers: { 'Accept-Language': 'en' } })).json();
+        list.replaceChildren(...d.map(r => { const e = el('div', 'location-item'); e.append(el('span', 'lname', r.display_name.split(',')[0]), el('span', 'lsub', r.display_name)); e.onclick = () => pick(r); return e; })); list.classList.toggle('open', !!d.length); } catch (e) {} }, 1000); });
+    $('#transitLocationForm').addEventListener('submit', async e => {
+      e.preventDefault(); if (!at) { out.textContent = 'Please select your current location from the suggestions list.'; return; }
+      out.textContent = 'Calculating…';
+      try {
+        const v = (await window.API.call('/api/calc/view-transit', { birth: ctx.birth, params: at })).data;
+        const wrap = el('div', 'planet-table-wrap'), t = el('table', 'planet-table'), head = el('tr');
+        ['Planet', 'Transit Sign', 'Degree', 'Nakshatra', 'Speed', 'Falls in Natal House', 'Natal House Theme'].forEach(h => head.append(el('th', '', h)));
+        t.append(head); v.rows.forEach(r => { const tr = el('tr'), n = el('td', 'planet-name-cell'); n.append(el('span', 'planet-glyph', r.glyph), r.name); if (r.retro) n.append(el('span', 'retro-tag', 'Retro'));
+          tr.append(n, el('td', '', r.sign), el('td', 'mono', r.deg), el('td', '', r.nak), el('td', 'mono', r.speed), el('td', 'dig-good', r.house), el('td', '', r.theme)); t.append(tr); });
+        wrap.append(t); out.replaceChildren(el('div', 'transit-live-meta', 'Sky as of ' + v.at + ' · ' + at.lat.toFixed(2) + '°, ' + at.lon.toFixed(2) + '° · ' + fmtTz(+tz.value)), wrap,
+          el('div', 'transit-note', "This compares today's real sky against the whole-sign houses of your birth chart. Check again later, since positions change."));
+      } catch (err) { out.textContent = err && err.locked ? '🔒 This part is in Premium.' : 'Could not load. Check your internet and try again.'; }
+    });
+  }
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
   async function viewData(id, quiet) {
     const P = PAGES[id], st = ctx.state[id] || (ctx.state[id] = P.state());
     const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + (P.live ? Date.now() : new Date().toDateString());
@@ -269,7 +298,7 @@
   window.A69Pages = {
     ids: Object.keys(PAGES),
     reset(birth, place, name) { ctx = birth ? { birth, place, name, state: {}, cache: new Map(), last: {} } : null; dtf.sel = [null, null, null, null, null, null]; dtf.occ = [0, 0, 0, 0, 0, 0]; dtf.depth = 0; dtf.view = null; if (ctx) preload(ctx); },
-    open(id) { const P = PAGES[id], r = document.getElementById('results'); if (P && P.own && ctx && r && !document.getElementById(id)) { const d = document.createElement('div'); d.className = 'app-panel active'; d.id = id; r.append(d); } if (P && !P.manual) show(id); },
+    open(id) { const P = PAGES[id], r = document.getElementById('results'); if (((P && P.own) || id === 'panel-transit') && ctx && r && !document.getElementById(id)) { const d = document.createElement('div'); d.className = 'app-panel active'; d.id = id; r.append(d); } if (id === 'panel-transit' && ctx) openTransit(); if (P && !P.manual) show(id); },
     refresh(id) { const box = document.getElementById(id); if (PAGES[id] && !PAGES[id].manual && ctx && (ctx.last[id] || (box && box.classList.contains('active')))) show(id); },
   };
 })();
