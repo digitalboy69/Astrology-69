@@ -52,6 +52,10 @@
     'panel-vargamatrix': { calc: 'view-vargamatrix', own: true, mount: '.vmx', file: 'pages/vargamatrix.html', state: () => ({ set: 'shodasha', id: 'D1|Sun' }),
       shape: (v, st) => { const s = v.sets.find(x => x.id === st.set) || v.sets[1]; return Object.assign({}, s, { lagna: v.lagna, tabs: v.sets.map(x => ({ id: x.id, t: x.t, on: x === s })), detail: v.det[st.id] ? [v.det[st.id]] : [] }); },
       act: (a, s, v, el) => { if (a === 'vmx-set') s.set = el.getAttribute('data-s'); else if (a === 'vmx-tap' && el.getAttribute('data-id')) s.id = el.getAttribute('data-id'); else return false; return true; } },
+    'panel-sudarshana': { calc: 'view-sudarshana', own: true, mount: '.sdc', file: 'pages/sudarshana.html', state: () => ({ year: 0 }),
+      shape: (v, st) => { const y = st.year || v.now, h = v.houses[v.map[y - 1]]; return Object.assign({}, h, { year: y, note: v.note }); },
+      act: (a, s, v, el) => { const y = s.year || v.now; if (a === 'sdc-prev') s.year = Math.max(1, y - 1); else if (a === 'sdc-next') s.year = Math.min(120, y + 1); else if (a === 'sdc-now') s.year = 0; else if (a === 'sdc-year' && el.value) s.year = Math.min(120, Math.max(1, parseInt(el.value, 10) || 1)); else return false; return true; },
+      after: (v, st) => { const y = st.year || v.now, w = document.getElementById('sdcWheel'); if (w) w.innerHTML = sdcSvg({ year: y, house: v.map[y - 1] + 1, wheel: v.wheel }); } },
     'panel-bhavabala': { calc: 'view-bhavabala', mount: '.bb', file: 'pages/bhavabala.html', state: () => ({ mode: 'house' }),
       shape: (v, st) => Object.assign({}, v, { list: st.mode === 'rank' ? v.rankOrder.map(i => v.rows[i]) : v.rows, isHouse: st.mode !== 'rank', isRank: st.mode === 'rank' }),
       act: (a, s) => { if (a === 'bb-house') s.mode = 'house'; else if (a === 'bb-rank') s.mode = 'rank'; else return false; return true; } },
@@ -103,6 +107,28 @@
   // One page's data: from memory, else from the phone's cache (fresh for a day), else from the API. Used by show() and by the quiet pre-loader.
   const VCACHE = 'a69-views', hashOf = k => { let h = 5381; for (let i = 0; i < k.length; i++) h = (h * 33 ^ k.charCodeAt(i)) >>> 0; return h.toString(36) + k.length; };
   const vreq = k => new Request('https://a69.local/v/' + hashOf(k));
+  function sdcSvg(D) {
+    const cx = 180, cy = 180, band = [[46, 86], [88, 128], [130, 170]], pt = (r, a) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+    const ang = h => Math.PI / 2 + (h - 1) * Math.PI / 6; /* house 1 starts at the top and runs anticlockwise */
+    let o = `<svg class="sdc-svg" viewBox="0 0 360 360" role="img" aria-label="Sudarshana Chakra, year ${D.year}"><defs><linearGradient id="sdcGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f1cf7d"/><stop offset="1" stop-color="#b98a2c"/></linearGradient></defs>`;
+    D.wheel.forEach((R, ri) => {
+      const [r0, r1] = band[ri];
+      for (let h = 1; h <= 12; h++) {
+        const a0 = ang(h), a1 = a0 + Math.PI / 6, p = [pt(r1, a0), pt(r1, a1), pt(r0, a1), pt(r0, a0)];
+        const on = h === D.house;
+        o += `<path d="M${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}A${r1} ${r1} 0 0 0 ${p[1][0].toFixed(1)} ${p[1][1].toFixed(1)}L${p[2][0].toFixed(1)} ${p[2][1].toFixed(1)}A${r0} ${r0} 0 0 1 ${p[3][0].toFixed(1)} ${p[3][1].toFixed(1)}Z" class="sdc-cell${on ? ' on' : ''}" ${on ? 'style="fill:url(#sdcGold)"' : ''}/>`;
+        const am = a0 + Math.PI / 12, rm = (r0 + r1) / 2, np = R[h - 1].length;
+        const hn = pt(r0 + 7, am); o += `<text x="${hn[0].toFixed(1)}" y="${(hn[1] + 3).toFixed(1)}" class="sdc-hn${on ? ' on' : ''}" text-anchor="middle">${h}</text>`;
+        R[h - 1].forEach((n, k) => {
+          const rows = np > 3 ? 2 : 1, row = rows === 2 ? k % 2 : 0, col = rows === 2 ? Math.floor(k / 2) : k, inRow = rows === 2 ? Math.ceil((np - row) / 2) : np;
+          const rr = rm + (rows === 2 ? (row ? 8 : -2) : 4) + 3, da = (col - (inRow - 1) / 2) * (ri === 0 ? 0.2 : ri === 1 ? 0.14 : 0.11), q = pt(rr, am + da * (ri === 0 ? 1 : 1.0));
+          o += `<text x="${q[0].toFixed(1)}" y="${(q[1] + 4).toFixed(1)}" class="sdc-pl${on ? ' on' : ''}" text-anchor="middle">${n}</text>`;
+        });
+      }
+    });
+    o += `<circle cx="180" cy="180" r="42" class="sdc-core"/><text x="180" y="176" text-anchor="middle" class="sdc-cy">Year</text><text x="180" y="198" text-anchor="middle" class="sdc-cn">${D.year}</text></svg>`;
+    return o;
+  }
   async function viewData(id, quiet) {
     const P = PAGES[id], st = ctx.state[id] || (ctx.state[id] = P.state());
     const body = P.calc ? { birth: ctx.birth, params: P.params ? P.params(ctx, st) : {} } : { birth: ctx.birth, path: st.path, at: st.at, chk: st.chk }, key = (P.calc || P.url) + JSON.stringify(body) + (P.live ? Date.now() : new Date().toDateString());
