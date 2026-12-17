@@ -105,3 +105,32 @@
     cloudDelete: id => rest('chart_profiles?client_id=eq.' + encodeURIComponent(id), { method: 'DELETE' }),
   };
 })();
+
+// Wake the server early, and show a "calculating" animation while a tap waits for its result
+(function () {
+  if (!window.API || !window.document) return;
+  setTimeout(() => window.API.call('/api/warm').catch(() => {}), 50);   // unknown path: only starts the calculation function and gets the login pass
+  const real = window.fetch.bind(window);
+  let tapped = 0, waiting = 0, box, timer;
+  ['click', 'change'].forEach(e => document.addEventListener(e, () => { tapped = Date.now(); }, true));
+  const STEPS = ['Reading planet positions', 'Finding Moon nakshatra', 'Dividing the signs', 'Working out periods', 'Checking the results'];
+  function make() {
+    const d = document.createElement('div'); d.setAttribute('role', 'status');
+    d.innerHTML = '<style>.a69c{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:99999;display:flex;gap:10px;align-items:center;padding:9px 16px;border-radius:30px;background:#111a24;color:#e8edf2;font:13px system-ui,sans-serif;box-shadow:0 6px 24px #0006;pointer-events:none;white-space:nowrap}.a69c i{width:26px;height:26px;border-radius:50%;border:1px dashed #2dd4bf;position:relative;animation:a69s 1.4s linear infinite}.a69c i:before,.a69c i:after{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:#fbbf24;top:-3px;left:10px}.a69c i:after{top:10px;left:10px;background:#2dd4bf}@keyframes a69s{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.a69c i{animation:none}}</style><div class="a69c"><i></i><span></span></div>';
+    return d;
+  }
+  function show() {
+    if (box || !document.body) return;
+    box = make(); document.body.append(box);
+    let i = 0; const s = box.querySelector('span'), step = () => { s.textContent = STEPS[i++ % STEPS.length] + '…'; };
+    step(); timer = setInterval(step, 900);
+  }
+  function hide() { clearInterval(timer); if (box) box.remove(); box = null; }
+  window.fetch = function (input, init) {
+    const url = String(input && input.url || input);
+    const mine = /\/api\/(view|calc|screen|chart)/.test(url) && Date.now() - tapped < 1500;
+    if (!mine) return real(input, init);
+    waiting++; const t = setTimeout(() => { if (waiting) show(); }, 250);
+    return real(input, init).finally(() => { clearTimeout(t); if (!--waiting) hide(); });
+  };
+})();
