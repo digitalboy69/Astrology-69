@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dasha at a Moment</title>
+<style>
+:root{color-scheme:light;--bg:#f4f1ea;--card:#fff;--ink:#17202b;--dim:#66707c;--line:#ddd6c8;--a:#0f766e}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1116;--card:#151c24;--ink:#e8edf2;--dim:#93a0ad;--line:#27313c;--a:#2dd4bf}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}main{max-width:460px;margin:auto;padding:18px}
+h1{font-size:22px;margin:0 0 12px}fieldset{border:1px solid var(--line);background:var(--card);border-radius:14px;margin:0 0 12px;padding:12px}legend{color:var(--a);font-weight:600}
+input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:10px;margin-top:6px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink)}
+button{background:var(--a);border:0;color:var(--bg);font-weight:700}
+ol{list-style:none;padding:0}li{background:var(--card);border-left:4px solid var(--a);border-radius:10px;padding:10px 12px;margin:0 0 8px}
+li b{display:block;font-size:18px}small,p{color:var(--dim)}
+</style></head><body><main>
+<h1>Dasha at a Moment</h1>
+<fieldset><legend>Birth</legend><input id="dob" type="date" aria-label="Birth date"><input id="tob" type="time" aria-label="Birth time">
+<input id="place" placeholder="Birth city" autocomplete="off"><select id="hits" aria-label="Matching places"><option value="">Type a city above</option></select></fieldset>
+<fieldset><legend>Moment to check</legend><input id="when" type="datetime-local" aria-label="Date and time to check"><small>Read as local time at the birth place.</small></fieldset>
+<button id="go">Show the 6 dashas</button><p id="msg" role="status"></p><ol id="out"></ol>
+<p><a href="apps/birth-chart/">Main app</a> · City search by Open-Meteo</p>
+</main>
+<script src="web/config.js"></script><script src="web/api.js"></script>
+<script>
+const $=id=>document.getElementById(id);let places=[],timer;
+$('place').oninput=()=>{clearTimeout(timer);timer=setTimeout(async()=>{const q=$('place').value.trim();if(q.length<2)return;
+ try{const j=await(await fetch('https://geocoding-api.open-meteo.com/v1/search?count=6&name='+encodeURIComponent(q))).json();places=j.results||[];
+ $('hits').replaceChildren(...(places.length?places.map((p,i)=>new Option([p.name,p.admin1,p.country].filter(Boolean).join(', '),i)):[new Option('No city found','')]));}
+ catch(e){$('msg').textContent='City search failed. Check your internet.';}},350);};
+// hours ahead of UTC in that zone at that local time
+function offset(zone,y,mo,d,h,mi){const want=Date.UTC(y,mo-1,d,h,mi),f=new Intl.DateTimeFormat('en-US',{timeZone:zone,hourCycle:'h23',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'numeric'});
+ const at=t=>{const p={};f.formatToParts(t).forEach(x=>p[x.type]=+x.value);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute)-t;};
+ return at(want-at(want))/3600000;}
+const nums=s=>s.split(/\D+/).filter(Boolean).map(Number);
+$('go').onclick=async()=>{const msg=$('msg'),out=$('out'),p=places[$('hits').value];out.replaceChildren();
+ if(!$('dob').value||!$('tob').value||!$('when').value||!p){msg.textContent='Fill birth date, time, city and the moment to check.';return;}
+ if(!window.API.session){msg.textContent='Please sign in on the main app first, then come back.';return;}
+ const[y,mo,d]=nums($('dob').value),[h,mi]=nums($('tob').value),w=nums($('when').value),tz=offset(p.timezone,y,mo,d,h,mi);
+ const at=Date.UTC(w[0],w[1]-1,w[2],w[3],w[4])-tz*3600000;
+ if(at<Date.UTC(y,mo-1,d,h,mi)-tz*3600000){msg.textContent='The moment to check is before birth.';return;}
+ msg.textContent='Calculating…';
+ try{const r=await window.API.call('/api/view/dtf',{birth:{year:y,month:mo,day:d,hour:h,minute:mi,lat:p.latitude,lon:p.longitude,tz},at});
+  if(r.locked){msg.textContent='This part is in Premium.';return;}
+  if(r.view.sum.kind!=='full'){msg.textContent='That moment is outside the 120-year dasha range.';return;}
+  r.view.cards.forEach(c=>{if(!c.rev)return;const li=document.createElement('li');li.style.borderColor=c.color;
+   for(const[t,x]of[['small',c.n+'. '+c.name],['b',c.selTxt],['small',c.rev.starts+' → '+c.rev.ends]]){const e=document.createElement(t);e.textContent=x;li.append(e);}out.append(li);});
+  msg.textContent='Running at '+$('when').value.replace('T',' ')+' (UTC'+(tz<0?'':'+')+tz+')';
+ }catch(e){msg.textContent=e.message||'Could not load. Try again.';}};
+</script></body></html>
